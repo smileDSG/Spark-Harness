@@ -1,0 +1,105 @@
+"""读配置。
+
+职责只有一件事：把 .env 里的值取出来，缺项就给默认值。
+不写死任何值在业务代码里 —— 这样换模型、改端口只改 .env。
+"""
+
+from pathlib import Path
+
+# ---------- 第一步：把 .env 读成字典 ----------
+
+
+def _load_env_file():
+    env_path = Path(__file__).with_name(".env")
+    data = {}
+    if not env_path.exists():
+        return data
+    for raw_line in env_path.read_text(encoding="utf-8").splitlines():
+        line = raw_line.strip()
+        # 跳过空行和以 # 开头的注释行
+        if not line or line.startswith("#") or "=" not in line:
+            continue
+        key, value = line.split("=", 1)
+        data[key.strip()] = value.strip()
+    return data
+
+
+_env = _load_env_file()
+
+
+def _get(key, default):
+    """取值，取不到就用默认值兜底（防止配置漏写导致程序崩溃）。"""
+    return _env.get(key, default)
+
+
+# ---------- 第二步：把值变成程序的配置项 ----------
+
+MODEL_URL = _get("MODEL_URL", "http://127.0.0.1:8080/v1")
+MODEL_NAME = _get("MODEL_NAME", "spark-x2.5-4b")
+TIMEOUT = int(_get("TIMEOUT", "60"))
+TEMPERATURE = float(_get("TEMPERATURE", "1.0"))
+TOP_P = float(_get("TOP_P", "0.95"))
+MAX_TOKENS = int(_get("MAX_TOKENS", "1024"))
+ENABLE_THINKING = _get("ENABLE_THINKING", "false").strip().lower() == "true"
+
+# 组件③ 循环控制器用：跑哪种循环 + plan 模式的三个闸门
+LOOP_MODE = _get("LOOP_MODE", "auto").strip().lower()      # auto / react / plan
+MAX_STEPS = int(_get("MAX_STEPS", "5"))                    # 一次计划最多几步
+MAX_REPLANS = int(_get("MAX_REPLANS", "2"))                # 最多重新规划几次
+STEP_ROUNDS = int(_get("STEP_ROUNDS", "3"))                # 单步内最多几轮工具
+REFLEXION_ON = _get("REFLEXION_ON", "true").strip().lower() == "true"
+# 计划模式下，每一步执行时看不看得见前面几步的结果：
+#   isolated = 严格隔离（最省 token，但"对比 A 和 B"这类任务会吃力）
+#   carry    = 带上前面步骤的精简结果（对比类更稳，token 略高）
+STEP_CONTEXT = _get("STEP_CONTEXT", "carry").strip().lower()
+CARRY_CHARS = int(_get("CARRY_CHARS", "300"))
+
+# 组件② 工具层用：笔记根目录（相对本项目目录；工具只能在这个目录内活动）
+NOTES_ROOT = _get("NOTES_ROOT", "notes")
+
+# 组件④ 会话状态用：SQLite 库文件位置 + 回放历史时取最近几轮
+DB_PATH = _get("DB_PATH", "data/assistant.db")
+HISTORY_TURNS = int(_get("HISTORY_TURNS", "6"))
+
+# 组件⑤ 兜底与限流用：单次请求总时长 / token 预算 / 排队等待上限
+MAX_SECONDS = int(_get("MAX_SECONDS", "90"))
+MAX_TOKENS_BUDGET = int(_get("MAX_TOKENS_BUDGET", "12000"))
+QUEUE_WAIT_SECONDS = int(_get("QUEUE_WAIT_SECONDS", "30"))
+
+# 组件⑦ 账号与邀请码用
+# 账号单独一个库文件：和聊天记录分开，一个坏了不影响另一个
+AUTH_DB_PATH = _get("AUTH_DB_PATH", "data/auth.db")
+# 首批邀请码，格式 CODE:可用次数:备注，多个用逗号隔开。
+# 只在"库里还没有这张码"时播种；之后改这里不会覆盖已用掉的次数
+BOOTSTRAP_INVITE_CODES = _get("BOOTSTRAP_INVITE_CODES", "SPARK-2026:5:首批内测")
+# 是否强制鉴权。true = /agent /sessions 必须带登录 token；
+# 想用 curl 裸调后端调试时改成 false（页面上的门禁不受这个开关影响）
+AUTH_REQUIRED = _get("AUTH_REQUIRED", "true").strip().lower() == "true"
+# 登录 token 的有效期（天）
+TOKEN_DAYS = int(_get("TOKEN_DAYS", "7"))
+
+
+def show():
+    """打印当前配置，用来验证配置读对了没有。"""
+    print("当前配置：")
+    print("  模型地址   :", MODEL_URL)
+    print("  模型名     :", MODEL_NAME)
+    print("  超时(秒)   :", TIMEOUT)
+    print("  温度       :", TEMPERATURE)
+    print("  top_p      :", TOP_P)
+    print("  最大回复长度:", MAX_TOKENS)
+    print("  思考模式   :", "开" if ENABLE_THINKING else "关")
+    print("  循环模式   :", LOOP_MODE, "| 计划步数上限:", MAX_STEPS,
+          "| 重规划上限:", MAX_REPLANS, "| 单步轮数:", STEP_ROUNDS)
+    print("  经验记忆   :", "开" if REFLEXION_ON else "关")
+    print("  笔记根目录 :", NOTES_ROOT)
+    print("  会话库文件 :", DB_PATH, "| 回放历史轮数:", HISTORY_TURNS)
+    print("  预算(秒/次) :", MAX_SECONDS, "| 预算(tokens/次):", MAX_TOKENS_BUDGET,
+          "| 排队上限(秒):", QUEUE_WAIT_SECONDS)
+    print("  账号库文件 :", AUTH_DB_PATH, "| 强制登录:", "开" if AUTH_REQUIRED else "关",
+          "| token 天数:", TOKEN_DAYS)
+    print("  首批邀请码 :", BOOTSTRAP_INVITE_CODES)
+
+
+if __name__ == "__main__":
+    show()
