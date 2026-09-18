@@ -7,10 +7,12 @@
 ## Phases
 
 - [complete] Phase 1: 建立当前 harness 的代码地图与运行边界
-- [in_progress] Phase 2: 读取并整理课程三条主线的可迁移方法（章节页绑定失败，先完成高层映射）
+- [complete] Phase 2: 读取并整理课程三条主线的可迁移方法（Skill 3.1–10.5 有正文截图证据；Skill 1–2 保留证据缺口）
 - [complete] Phase 3: 对照代码识别架构摩擦、缺口与深度化机会
 - [complete] Phase 4: 形成分阶段制作路线、模块拆分与验收标准
 - [complete] Phase 5: 输出方案并记录未决问题
+- [complete] Phase 6: 将三条课程主线与现有方案整合为独立 Module 蓝图
+- [complete] Phase 7: 编写按现有代码逐步实施的详细优化指导
 
 ## Constraints
 
@@ -23,4 +25,5 @@
 | Error | Attempt | Resolution |
 |---|---:|---|
 | `git status` 报当前目录不是 Git 仓库 | 1 | 暂不假设 Git 根目录，先继续用文件结构和项目配置建立代码地图，并检查父目录/隐藏目录。 |
-| 课程章节标签页绑定返回 `SyntaxError: Unexpected token ':'` | 多次 | 停止绕过浏览器抓取；方案仅使用已确认课程入口信息、代码证据和通用课程主线，章节细节留待浏览器恢复后补录。 |
+| 课程章节标签页绑定返回 `SyntaxError: Unexpected token ':'` | 多次 | 浏览器自动化后续恢复；已改用正常浏览器正文读取，旧的通用映射需在三门课读完后修订。 |
+| 20 个课程标签可见但正文读取不可调用 | 多次 | 已确认 `ALL_TOOLS` 仅含 Codex 面板浏览器打开能力，没有 CUA/AX 读取器；重新挂回标签 22 后仍复现，根因是当前任务工具注入缺失，不是课程页或登录问题。 |

@@ -346,3 +346,41 @@ P1 + P2 + P3
 3. 增加 trace event schema 兼容层。
 4. P0 完成后再实现 `rag/`，并先用 5 个现有 notes 文件建立黄金样本。
 
+## 10. 课程原则到工程落点
+
+### RAG：截图已核验的逐章映射
+
+| 课程范围 | 可迁移原则 | 当前落点 | 验收证据 |
+|---|---|---|---|
+| 2.1–2.2 文档加载与分块 | 统一 `Document(content, metadata)`；按 Markdown 标题/代码结构切片；保留行号、section、source | `rag/models.py`、`rag/ingest.py`、`rag/chunker.py` | 同一文件 hash 不变不重切；chunk 可回指 path/line/heading |
+| 3.1–3.2 Embedding 与向量库 | Provider/Store 解耦；模型、chunk 配置、文档 hash 进入索引身份 | `rag/embedding.py`、`rag/store.py` 的接口预留 | 更换 provider 不改 Agent loop；旧索引不会误复用 |
+| 4.1–4.5 检索策略 | K 是质量/Token 旋钮；精确词与语义召回互补；先粗召回再 Rerank；RRF 融合异构分数 | `rag/retriever.py`、`rag/rerank.py`、`rag/fusion.py` | lexical baseline 与混合策略按 Recall@5/MRR 对比 |
+| 5.1–5.4 Query 处理 | history-aware rewrite、Multi-Query、HyDE、Step-back、Sub-question、Router 按需启用 | `rag/query.py`；首版只做历史改写和受限 Multi-Query | trace 记录原 query、改写 query、路径和额外调用次数 |
+| 6.1–6.5 Context/引用/拒答 | 按预算 Stuff；相关片段置于首尾；chunk 级引用；无依据时拒答 | `rag/context.py`、`AnswerComposer` | 每个引用可反查；低置信问题不编造；上下文超预算可解释裁剪 |
+| 7.1–7.6 系统评估 | 检索与生成分开评估；Recall/MRR、Faithfulness、Relevance、Completeness；失败归因 | `eval_tasks.py`、`eval_runner.py`、`eval_rag.py` | 固定 golden set；CI 阈值；报告区分检索/数据/生成失败 |
+| 8.1–8.4 进阶 RAG | 受限 Agentic/Self-Corrective；最大重检索次数；Graph/层级索引后置 | `rag_tool` 接现有 react/plan loop | 最多一次纠错检索；超限停止并记录 stop reason |
+| 9.1–9.3 数据管道与一致性 | hash 增量、删除同步、snapshot/Blue-Green、缓存绑定版本和模型 | `rag/ingest.py`、`rag/publish.py`、`tracer.py` | 更新期间服务只读单一 index_version；删除后旧 chunk 不命中 |
+| 10.1–10.3 可观测性 | 全链路 span、P50/P99、空检索率、拒答率、Token、满意度、反馈闭环 | `tracer.py`、Web trace 页面、反馈表 | 可定位 query rewrite/检索/context/生成的耗时和失败点 |
+
+### Skill：截图已核验的逐章映射
+
+| 课程范围 | 可迁移原则 | 当前落点 | 验收证据 |
+|---|---|---|---|
+| 3.1–3.4 触发说明与迭代 | `description` 讲能力，`when_to_use` 讲正向/负向/边界；Frontmatter 做选择，正文做执行；持续用样本修正 | `skills/manifest.py`、`skills/selector.py`、`skills/eval_trigger.py` | positive/negative/boundary 三类样本；记录命中字段和误触发原因 |
+| 4.1–4.3 输入/输出与流程 | 先定 V0 契约；必需字段不猜；流程显式分阶段，失败可定位 | `skills/contracts.py`、`skills/runner.py` | 缺字段询问/待确认；阶段失败带 evidence；输出 schema 可校验 |
+| 5.1–5.4 复杂目录与渐进加载 | `SKILL.md` 做导航；references/scripts/assets/tests 分责；按需加载 | `skills/<name>/SKILL.md`、`references/`、`scripts/`、`assets/`、`tests/` | 首轮只加载入口；按需要加载附件；上下文预算和加载原因可追踪 |
+| 6.1–6.3 模式选择 | 指令、模板、知识、脚本、工具编排按稳定性来源选；从最小模式开始，逐步加码 | `skills/selector.py` 的 mode metadata | 每个 mode 有选择理由和对应 golden case；无证据不增加模式 |
+| 7.1–7.4 外部能力与权限 | MCP 提供工具，Skill 编排，Permissions 控制执行；读写分离；发布前预览/确认/幂等 | `capabilities.py`、`mcp_adapter.py`、`ApprovalGate` | 读可预授权；写必须 ask；危险 deny；异常、部分结果、重复发布可见 |
+| 8.1–8.3 Skill + Subagent | Skill 沉淀方法，Subagent 隔离完成可验收任务，主流程合并和确认；按独立能力拆分 | `subagents/`、`skills/compose.py`、`TaskLedger` | 子任务有输入/输出契约；可并行；不回灌无关原始上下文 |
+| 9.1–9.6 质量评估 | 触发/过程/结果/安全四层；自动断言 + 独立 Judge；隔离会话；一次只改一个变量 | `skills/evaluator.py`、`eval_tasks.py`、`eval_runner.py` | 正/负/边界/失败/安全集；启用/禁用对照；失败证据；回归报告 |
+| 10.1–10.5 自进化与 Plugin 交付 | 失败驱动候选、三组数据隔离、硬门槛、人工发布/回滚；Plugin 可加载、可测、可版本化 | `skills/evolution.py`、`plugin.json`、`evals/`、`CHANGELOG.md` | proposal/rollback 可追溯；安全和回归硬门槛；发布需确认；Plugin 验收表通过 |
+
+截图目前明确覆盖 Skill `3.1–10.5`。Skill `1–2` 正文未在本批截图中出现；涉及第 1–2 章的结论只作为已有目录/上下文假设，不作为正文证据。
+
+#### 对当前 harness 的关键调整
+
+1. 不把 Skill 做成“全量 prompt 文本”：增加 Frontmatter 轻量选择、正文按需加载、references/scripts/assets/tests 分层。
+2. `Capability Registry` 与 Skill manifest 分开：Skill 的 `allowed_tools` 只能缩小工具集合，不能越过宿主风险策略；权限决策固定为 `deny > ask > allow`。
+3. 评测从“最终回答像不像”升级为四层报告：trigger、process、result、safety；为每层保留结构化 assertion 和 evidence。
+4. 将现有 `reflexion.py` 失败经验升级为 `failure package`，但候选 Skill 必须在隔离会话、历史回归集和 holdout 集上评测，不能让优化 Agent 看见 holdout。
+5. Plugin 化放在 P5：manifest、skills、subagents、hooks、scripts、evals、assets、README、CHANGELOG 统一打包；P3/P4 先把内部协议做稳定。
