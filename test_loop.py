@@ -361,7 +361,9 @@ def test_state_machine_with_fake_model():
             out = A.run("对比一下 A 和 B 两份笔记", verbose=False)
         finally:
             config.MAX_SECONDS = old_max
-        check("预算为 0 时立刻 FINISH，不死循环", out["actions"][-1]["action"], A.A_FINISH)
+        seq = [a["action"] for a in out["actions"]]
+        check("预算为 0 时立刻 FINISH，不死循环", seq[-1], A.A_FINISH)
+        check("  并且第一个动作就是 FINISH，没漂移", seq[0], A.A_FINISH)
         check("  而且没有把 50 条假回复全用光（说明真的停了）", len(fake.calls) < 50, True)
     finally:
         A.model_client.chat = old_chat

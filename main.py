@@ -29,10 +29,12 @@
 import json
 import queue
 import threading
+from pathlib import Path
 
-from fastapi import Depends, FastAPI, HTTPException, Request
-from fastapi.responses import JSONResponse, StreamingResponse
+from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
+from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
 
 import agent_loop
@@ -41,6 +43,7 @@ import config
 import errors
 import model_client
 import session_store
+import tools
 import tracer as trace_store
 
 app = FastAPI(title="Spark-X2.5 本地助手")
@@ -60,12 +63,13 @@ _gpu_gate = threading.Lock()
 
 class AskRequest(BaseModel):
     text: str           # 用户问的话
-    model_name: str = None   # 可选：指定用哪个模型档位（4B / 1.7B）
+    model_name: str | None = None   # 可选：指定用哪个模型档位（4B / 1.7B）
 
 
 class AgentRequest(BaseModel):
     text: str
-    session_id: str = None   # 不传就自动新建一个会话，编号会在返回里给你
+    session_id: str | None = None   # 不传就自动新建一个会话，编号会在返回里给你
+    skill: str | None = None        # 技能 id（见 /skills）；不传=通用助手
 
 
 class RegisterRequest(BaseModel):
@@ -160,6 +164,12 @@ def health():
     return {"status": "ok", "model_url": config.MODEL_URL}
 
 
+@app.get("/skills")
+def skills(user: dict = Depends(require_user)):
+    """技能列表（登录后可见）。前端拿它渲染技能选择器，agent 请求里带上 skill id。"""
+    return {"skills": tools.get_skills(), "default": tools.DEFAULT_SKILL}
+
+
 @app.post("/ask")
 def ask(req: AskRequest):
     """业务接口：收一句话，回一个统一结构。"""
@@ -186,6 +196,8 @@ def agent(req: AgentRequest, user: dict = Depends(require_user)):
     会话按人隔离：只有 owner 是自己的会话才能续聊。
     否则只要猜到别人的 session_id，就能把自己接进别人的上下文里。
     """
+    if not tools.is_valid_skill(req.skill):
+        raise HTTPException(status_code=400, detail=f"没有这个技能：{req.skill}")
     if not _gpu_gate.acquire(timeout=config.QUEUE_WAIT_SECONDS):
         raise HTTPException(
             status_code=429,
@@ -198,7 +210,7 @@ def agent(req: AgentRequest, user: dict = Depends(require_user)):
             session_id = session_store.create_session(title=req.text, owner=owner)
 
         history = session_store.load_history(session_id)
-        outcome = agent_loop.run(req.text, history=history, verbose=False)
+        outcome = agent_loop.run(req.text, history=history, verbose=False, skill=req.skill)
         session_store.save_turn(session_id, req.text, outcome)
         trace_store.record_trace(session_id, req.text, outcome)   # 组件⑥：落一条 trace
         return {**outcome, "session_id": session_id}
@@ -224,6 +236,8 @@ def agent_stream(req: AgentRequest, user: dict = Depends(require_user)):
     SSE 帧格式：`data: {JSON}\n\n`，事件类型见 docs/plans/2026-09-16-streaming.md；
     最后一帧永远是 done（带全量结果）或 error。
     """
+    if not tools.is_valid_skill(req.skill):
+        raise HTTPException(status_code=400, detail=f"没有这个技能：{req.skill}")
     if not _gpu_gate.acquire(timeout=config.QUEUE_WAIT_SECONDS):
         raise HTTPException(
             status_code=429,
@@ -245,7 +259,7 @@ def agent_stream(req: AgentRequest, user: dict = Depends(require_user)):
 
             history = session_store.load_history(session_id)
             outcome = agent_loop.run(req.text, history=history, verbose=False,
-                                     emit=lambda e: _put(e))
+                                     emit=lambda e: _put(e), skill=req.skill)
             session_store.save_turn(session_id, req.text, outcome)
             trace_store.record_trace(session_id, req.text, outcome)
             _put({"type": "done", **outcome, "session_id": session_id})
@@ -322,3 +336,113 @@ def session_messages(session_id: str, limit: int = 100, user: dict = Depends(req
     if not session_store.session_exists(session_id, owner=user["username"]):
         raise HTTPException(status_code=404, detail="会话不存在，或者它不属于当前账号")
     return {"messages": session_store.get_messages(session_id, limit)}
+
+
+# ---------------------------------------------------------------- 移动端文件 API
+
+# 给手机端翻电脑 notes 目录用的四个口子。
+# 安全底线不另写一套：路径校验直接复用 tools.py 的白名单（只放行 notes 目录、
+# 只放行文本后缀），登录门禁复用 require_user。这里只负责"翻译"成 HTTP。
+
+
+def _rel_dir(target: Path) -> str:
+    """把绝对目录压成相对 notes 根的字符串，根目录本身返回空串。"""
+    if target == tools.NOTES_ROOT:
+        return ""
+    return target.relative_to(tools.NOTES_ROOT).as_posix()
+
+
+def _tool_error(err: tools.ToolError):
+    return HTTPException(status_code=400, detail=str(err))
+
+
+@app.get("/api/files")
+def files_list(dir: str = "", user: dict = Depends(require_user)):
+    """列目录：只看这一层，返回 JSON 而不是文字。"""
+    try:
+        target = tools._safe_dir(dir)
+    except tools.ToolError as err:
+        raise _tool_error(err)
+    entries = []
+    for item in sorted(target.iterdir(), key=lambda p: (p.is_file(), p.name.lower())):
+        if item.is_dir():
+            entries.append({
+                "name": item.name,
+                "path": _rel_dir(item),
+                "type": "dir",
+                "size": None,
+                "mtime": int(item.stat().st_mtime),
+            })
+        else:
+            entries.append({
+                "name": item.name,
+                "path": _rel_dir(item),
+                "type": "file",
+                "size": item.stat().st_size,
+                "mtime": int(item.stat().st_mtime),
+            })
+    return {"dir": _rel_dir(target), "entries": entries}
+
+
+@app.get("/api/files/read")
+def files_read(path: str, max_lines: int = tools.MAX_READ_LINES,
+               user: dict = Depends(require_user)):
+    """读文件：截断时告诉调用方全文有几行。"""
+    try:
+        fp = tools._safe_path(path)
+    except tools.ToolError as err:
+        raise _tool_error(err)
+    all_lines = fp.read_text(encoding="utf-8", errors="replace").splitlines()
+    shown = all_lines[:max_lines]
+    return {
+        "path": _rel_dir(fp),
+        "content": "\n".join(shown),
+        "total_lines": len(all_lines),
+        "truncated": len(all_lines) > max_lines,
+    }
+
+
+@app.get("/api/files/download")
+def files_download(path: str, user: dict = Depends(require_user)):
+    """下载：按附件返回，让手机把它当文件存下来。"""
+    try:
+        fp = tools._safe_path(path)
+    except tools.ToolError as err:
+        raise _tool_error(err)
+    return FileResponse(fp, filename=fp.name, media_type="application/octet-stream")
+
+
+@app.post("/api/files/upload")
+async def files_upload(dir: str = Form(""), file: UploadFile = File(...),
+                       user: dict = Depends(require_user)):
+    """上传：只收白名单后缀的文本文件，同名已存在就拒绝（防止覆盖）。"""
+    name = Path(file.filename or "").name
+    if not name or name in (".", ".."):
+        raise HTTPException(status_code=400, detail="文件名不合法")
+    if Path(name).suffix.lower() not in tools.ALLOWED_SUFFIXES:
+        allowed = "、".join(sorted(tools.ALLOWED_SUFFIXES))
+        raise HTTPException(status_code=400, detail=f"只能上传文本文件（{allowed}）")
+    try:
+        target = tools._safe_dir(dir)
+    except tools.ToolError as err:
+        raise _tool_error(err)
+    dest = target / name
+    if dest.exists():
+        raise HTTPException(status_code=400, detail="同名文件已存在，换个名字或先删掉旧的")
+    content = await file.read()
+    if len(content) > tools.MAX_FILE_BYTES:
+        raise HTTPException(status_code=400, detail="文件太大，超过了 1MB 上限")
+    try:
+        dest.write_bytes(content)
+    except OSError as err:
+        raise HTTPException(status_code=500, detail=f"写入失败：{type(err).__name__}: {err}")
+    return {"ok": True, "path": _rel_dir(dest), "size": len(content)}
+
+
+# ---------------------------------------------------------------- 前端静态托管
+
+# 生产模式下后端顺便把前端页面也管了：单一端口（8000），手机扫码即达，
+# 前端请求同源，不需要 vite 代理。目录不存在（还没 build）就跳过，不影响纯 API 使用。
+_DIST = Path(__file__).resolve().parent / "web" / "dist"
+if _DIST.is_dir():
+    app.mount("/", StaticFiles(directory=str(_DIST), html=True), name="web")

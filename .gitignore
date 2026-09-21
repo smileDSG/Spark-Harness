@@ -27,6 +27,8 @@ pnpm-debug.log*
 .env.*.local
 .probe_*
 *.log
+full_*.txt
+_*.txt
 
 # ---------- 编辑器 / 系统 ----------
 .vscode/

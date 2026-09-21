@@ -496,13 +496,71 @@ REGISTRY = {
 }
 
 
-# ---------- 对外只暴露这两个函数 ----------
+# ---------- 技能：把工具按用途分组，让用户（尤其手机端）能选 ----------
+#
+# 每个技能 = 一组工具子集 + 一句技能提示词。
+# 模型只会看到这个技能名下的工具，写死"看不到就不存在"，天然不会越界调用。
+# tools=None 表示全量工具（通用助手）。
+
+SKILLS = {
+    "general": {
+        "name": "通用助手",
+        "description": "全能模式：管理笔记、查找内容、读写文件都能干",
+        "tools": None,
+        "system_prompt": "",
+    },
+    "files": {
+        "name": "文件管理",
+        "description": "只查不改：列目录、读文件、按名字找、搜内容",
+        "tools": ["list_files", "read_file", "glob_files", "search_files"],
+        "system_prompt": "你当前处于「文件管理」技能模式：只负责查找、阅读、搜索文件，不要新建或修改任何文件。",
+    },
+    "writing": {
+        "name": "笔记写作",
+        "description": "新建笔记、修改内容、追加段落；改之前可以先读原文",
+        "tools": ["read_file", "write_note", "edit_file", "append_file"],
+        "system_prompt": "你当前处于「笔记写作」技能模式：专注于创建和编辑笔记。要修改已有文件前，先读一遍原文确认内容。",
+    },
+}
+
+DEFAULT_SKILL = "general"
 
 
-def get_tool_specs():
-    """把花名册整理成模型认识的标准格式，交给连接器发出去。"""
+def get_skills():
+    """给前端展示的技能列表：只要 id / 名称 / 一句话说明，不给工具细节。"""
+    return [
+        {"id": sid, "name": s["name"], "description": s["description"]}
+        for sid, s in SKILLS.items()
+    ]
+
+
+def is_valid_skill(skill):
+    return skill is None or skill in SKILLS
+
+
+def get_skill_prompt(skill):
+    """技能附带的系统提示词；无技能或通用助手时返回空串。"""
+    if skill in SKILLS:
+        return SKILLS[skill]["system_prompt"]
+    return ""
+
+
+# ---------- 对外只暴露这几个函数 ----------
+
+
+def get_tool_specs(skill=None):
+    """把花名册整理成模型认识的标准格式，交给连接器发出去。
+
+    skill：按技能过滤工具。None / general 返回全部；其他技能只返回
+    该技能名下的工具子集（模型看不到别的工具，就不会去调）。
+    """
+    allowed = None
+    if skill in SKILLS:
+        allowed = SKILLS[skill]["tools"]
     specs = []
     for item in REGISTRY.values():
+        if allowed is not None and item["spec"]["name"] not in allowed:
+            continue
         spec = item["spec"]
         specs.append(
             {

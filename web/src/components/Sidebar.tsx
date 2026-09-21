@@ -8,6 +8,8 @@ interface Props {
   online: boolean;
   user: AuthUser;
   onLogout: () => void;
+  /** 窄屏抽屉是否展开（桌面端始终为 false，由 CSS 决定谁生效） */
+  open: boolean;
 }
 
 /** 取用户名的首字当头像。用展开而不是 [0]，避免把一个字符切坏。 */
@@ -24,9 +26,10 @@ export default function Sidebar({
   online,
   user,
   onLogout,
+  open,
 }: Props) {
   return (
-    <aside className="sidebar">
+    <aside className={"sidebar" + (open ? " open" : "")}>
       <div className="brand">
         <div className="brand-dot" data-online={online} />
         <div>
@@ -37,6 +40,10 @@ export default function Sidebar({
 
       <button className="new-chat" onClick={onNew}>
         ＋ 新对话
+      </button>
+
+      <button className="files-link" onClick={() => (window.location.hash = "#/mobile")}>
+        文件
       </button>
 
       <div className="session-list">

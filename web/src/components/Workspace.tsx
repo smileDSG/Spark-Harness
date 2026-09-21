@@ -4,9 +4,11 @@ import Chat from "./Chat";
 import {
   AuthUser,
   SessionInfo,
+  SkillInfo,
   fetchHealth,
   fetchSessionMessages,
   fetchSessions,
+  fetchSkills,
   sendAgentStream,
 } from "../api";
 import { ChatMessage, StreamEvent } from "../types";
@@ -32,6 +34,11 @@ export default function Workspace({ user, onLogout }: Props) {
   const [live, setLive] = useState<{ status: string; text: string } | null>(null);
   const [online, setOnline] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  // 窄屏（手机）上侧栏是抽屉：默认收起，点汉堡打开，选中会话后自动合上。
+  const [sidebarOpen, setSidebarOpen] = useState(false);
+  // 技能列表与当前选中项（null = 服务端默认技能）
+  const [skills, setSkills] = useState<SkillInfo[]>([]);
+  const [skillId, setSkillId] = useState<string | null>(null);
 
   const refreshSessions = useCallback(() => {
     fetchSessions().then(setSessions).catch(() => setSessions([]));
@@ -44,7 +51,17 @@ export default function Workspace({ user, onLogout }: Props) {
     return () => clearInterval(timer);
   }, [refreshSessions]);
 
+  useEffect(() => {
+    fetchSkills()
+      .then((data) => {
+        setSkills(data.skills);
+        setSkillId((cur) => cur ?? data.default); // 首次进入默认选中服务端默认技能
+      })
+      .catch(() => setSkills([]));
+  }, []);
+
   const pickSession = (id: string) => {
+    setSidebarOpen(false); // 手机抽屉点完就合上
     setCurrentId(id);
     setError(null);
     fetchSessionMessages(id)
@@ -92,7 +109,7 @@ export default function Workspace({ user, onLogout }: Props) {
     setThinking(true);
     setLive({ status: "正在连接…", text: "" });
     try {
-      await sendAgentStream(text, currentId, (e) => {
+      await sendAgentStream(text, currentId, skillId, (e) => {
         if (e.type === "session") {
           setCurrentId(e.session_id);
         } else if (e.type === "delta") {
@@ -159,8 +176,16 @@ export default function Workspace({ user, onLogout }: Props) {
         online={online}
         user={user}
         onLogout={onLogout}
+        open={sidebarOpen}
       />
       <div className="main">
+        <button
+          className="hamburger"
+          aria-label="打开会话列表"
+          onClick={() => setSidebarOpen((v) => !v)}
+        >
+          ☰
+        </button>
         {error && <div className="error-banner">{error}</div>}
         <Chat
           messages={messages}
@@ -168,6 +193,9 @@ export default function Workspace({ user, onLogout }: Props) {
           disabled={!online}
           onSend={send}
           live={live}
+          skills={skills}
+          skillId={skillId}
+          onSkillChange={setSkillId}
         />
       </div>
     </div>

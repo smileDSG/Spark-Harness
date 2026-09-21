@@ -57,6 +57,12 @@ export interface AuthUser {
   invite_code: string | null;
 }
 
+export interface SkillInfo {
+  id: string;
+  name: string;
+  description: string;
+}
+
 export interface InviteInfo {
   code: string;
   note: string;
@@ -218,6 +224,62 @@ export async function fetchInvites(): Promise<{ invites: InviteInfo[]; user_coun
   return request<{ invites: InviteInfo[]; user_count: number }>("/auth/invites");
 }
 
+// ---------------------------------------------------------------- 文件（移动端用）
+
+export interface FileEntry {
+  name: string;
+  path: string;
+  type: "dir" | "file";
+  size: number | null;
+  mtime: number;
+}
+
+export interface FileContent {
+  content: string;
+  total_lines: number;
+  truncated: boolean;
+}
+
+export async function listFiles(dir: string): Promise<FileEntry[]> {
+  const data = await request<{ dir: string; entries: FileEntry[] }>(
+    "/api/files?dir=" + encodeURIComponent(dir),
+  );
+  return data.entries ?? [];
+}
+
+export async function readFile(path: string): Promise<FileContent> {
+  return request<FileContent>("/api/files/read?path=" + encodeURIComponent(path));
+}
+
+/** 下载文件：先带凭证把内容拉回来，再在浏览器里触发保存。 */
+export async function downloadFile(path: string): Promise<Blob> {
+  const base = await resolveBase();
+  const headers: Record<string, string> = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const resp = await fetch(base + "/api/files/download?path=" + encodeURIComponent(path), {
+    headers,
+  });
+  if (!resp.ok) {
+    if (resp.status === 401) unauthorizedHandler?.();
+    throw new ApiError(`HTTP ${resp.status}`, resp.status);
+  }
+  return resp.blob();
+}
+
+export async function uploadFile(dir: string, file: File): Promise<{ path: string; size: number }> {
+  const base = await resolveBase();
+  const headers: Record<string, string> = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const fd = new FormData();
+  if (dir) fd.append("dir", dir);
+  fd.append("file", file);
+  return unwrap<{ path: string; size: number }>(
+    await fetch(base + "/api/files/upload", { method: "POST", headers, body: fd }),
+  );
+}
+
 // ---------------------------------------------------------------- 业务
 
 export async function fetchHealth(): Promise<boolean> {
@@ -242,8 +304,18 @@ export async function fetchSessionMessages(sessionId: string): Promise<StoredMes
   return data.messages ?? [];
 }
 
-export async function sendAgent(text: string, sessionId: string | null): Promise<AgentResponse> {
-  return postJson<AgentResponse>("/agent", { text, session_id: sessionId });
+export async function sendAgent(
+  text: string,
+  sessionId: string | null,
+  skill?: string | null,
+): Promise<AgentResponse> {
+  return postJson<AgentResponse>("/agent", { text, session_id: sessionId, skill });
+}
+
+// ---------------------------------------------------------------- 技能
+
+export async function fetchSkills(): Promise<{ skills: SkillInfo[]; default: string }> {
+  return request<{ skills: SkillInfo[]; default: string }>("/skills");
 }
 
 // ---------------------------------------------------------------- 流式输出
@@ -256,6 +328,7 @@ export async function sendAgent(text: string, sessionId: string | null): Promise
 export async function sendAgentStream(
   text: string,
   sessionId: string | null,
+  skill: string | null,
   onEvent: (e: StreamEvent) => void,
 ): Promise<void> {
   const base = await resolveBase();
@@ -266,7 +339,7 @@ export async function sendAgentStream(
   const resp = await fetch(base + "/agent/stream", {
     method: "POST",
     headers,
-    body: JSON.stringify({ text, session_id: sessionId }),
+    body: JSON.stringify({ text, session_id: sessionId, skill }),
   });
   if (!resp.ok) {
     let detail = `HTTP ${resp.status}`;

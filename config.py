@@ -60,6 +60,9 @@ NOTES_ROOT = _get("NOTES_ROOT", "notes")
 # 组件④ 会话状态用：SQLite 库文件位置 + 回放历史时取最近几轮
 DB_PATH = _get("DB_PATH", "data/assistant.db")
 HISTORY_TURNS = int(_get("HISTORY_TURNS", "6"))
+# 模型上下文里回放最近几轮对话（组件③用）：原文保留，更早的丢
+HISTORY_REPLAY_ROUNDS = int(_get("HISTORY_REPLAY_ROUNDS", "3"))
+HISTORY_REPLAY_CHARS = int(_get("HISTORY_REPLAY_CHARS", "1600"))
 
 # 组件⑤ 兜底与限流用：单次请求总时长 / token 预算 / 排队等待上限
 MAX_SECONDS = int(_get("MAX_SECONDS", "90"))
@@ -77,6 +80,9 @@ BOOTSTRAP_INVITE_CODES = _get("BOOTSTRAP_INVITE_CODES", "SPARK-2026:5:首批内�
 AUTH_REQUIRED = _get("AUTH_REQUIRED", "true").strip().lower() == "true"
 # 登录 token 的有效期（天）
 TOKEN_DAYS = int(_get("TOKEN_DAYS", "7"))
+
+# 是否开放局域网访问：true = 绑 0.0.0.0，启动时打印本机 IP 和二维码
+LAN = _get("LAN", "false").strip().lower() == "true"
 
 
 def show():
@@ -98,6 +104,7 @@ def show():
           "| 排队上限(秒):", QUEUE_WAIT_SECONDS)
     print("  账号库文件 :", AUTH_DB_PATH, "| 强制登录:", "开" if AUTH_REQUIRED else "关",
           "| token 天数:", TOKEN_DAYS)
+    print("  局域网访问 :", "开" if LAN else "关")
     print("  首批邀请码 :", BOOTSTRAP_INVITE_CODES)
 
 

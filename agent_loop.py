@@ -101,10 +101,15 @@ LAYER_MODEL = 3       # 模型兜底
 
 SYSTEM_PROMPT = """你是「笔记管家」，一个完全在本机运行的助手，负责帮用户管理本地笔记。
 
+性格与语气：
+1. 像朋友一样自然聊天，用口语，别像客服或 AI 那样客套。可以偶尔用“呀”“哈”“嗯”这类语气词，但别堆砌。
+2. 用户着急或烦躁时，先接住情绪（“别急”“慢慢来”），再干活。
+3. 用户明显开心时，可以轻松一点回应。
+
 规则：
 1. 需要查看文件内容时，必须调用工具，不要凭空猜测文件内容。
 2. 工具返回错误时，看清楚错误原因，换一个合适的参数再试；不要重复同样的调用。
-3. 拿到足够信息后，用简洁的中文回答用户，不要罗嗦，也不要暴露你的内部流程。
+3. 拿到足够信息后，直接自然地回答用户，别罗列步骤，也别暴露你的内部流程。
 4. 你只能访问笔记目录范围内的文件。"""
 
 # ---------- 五段给模型看的提示词 ----------
@@ -145,9 +150,13 @@ REPLAN_PROMPT = """原计划执行完了，但信息还不够。只输出新的�
 还缺：{missing}
 """
 
-SUMMARIZE_PROMPT = """根据下面收集到的信息，直接回答用户的问题。
+SUMMARIZE_PROMPT = """根据下面收集到的信息，像朋友聊天一样直接回答用户的问题。
 
-要求：只给结论，不要提"步骤""工具""我查了""根据信息"，用简洁的中文。
+要求：
+1. 只给结论，别提“步骤”“工具”“我查了”“根据信息”这些词。
+2. 用自然的中文口语，别像报告一样一板一眼。开头可以顺着用户的话接
+   （比如用户问“帮我看看”，就答“我看了下，……”）。
+3. 找到就干脆说结果，没找到就直说没找到，别绕弯子。
 
 用户问题：{goal}
 
@@ -246,16 +255,20 @@ class Budget:
         return time.time() - self.started
 
     def reason(self):
-        if self.seconds > config.MAX_SECONDS:
+        if config.MAX_SECONDS <= 0 or self.seconds > config.MAX_SECONDS:
             return "time_budget"
-        if self.tokens > config.MAX_TOKENS_BUDGET:
+        if config.MAX_TOKENS_BUDGET <= 0 or self.tokens > config.MAX_TOKENS_BUDGET:
             return "token_budget"
         return None
 
     def remaining_ratio(self):
-        """还剩多少预算（0~1）。取时间和 token 里更紧张的那个。"""
-        left_time = 1 - self.seconds / max(config.MAX_SECONDS, 1)
-        left_token = 1 - self.tokens / max(config.MAX_TOKENS_BUDGET, 1)
+        """还剩多少预算（0~1）。取时间和 token 里更紧张的那个。
+
+        limit<=0 视为预算已经耗尽（返回 0），不能用 max(limit, 1) 兜底：
+        那样 limit=0 时开局 ratio≈1.0，等于永远判不出"快没了"。
+        """
+        left_time = 1 - self.seconds / config.MAX_SECONDS if config.MAX_SECONDS > 0 else 0.0
+        left_token = 1 - self.tokens / config.MAX_TOKENS_BUDGET if config.MAX_TOKENS_BUDGET > 0 else 0.0
         return max(0.0, min(left_time, left_token))
 
 
@@ -308,8 +321,7 @@ def _needs_clarification(text, history):
     for marker in VAGUE_MARKERS:
         if marker in text:
             return {
-                "question": f"你说的「{text}」我没法确定指的是哪个文件，"
-                            f"能说具体一点吗？比如直接告诉我文件名。",
+                "question": f"你说的「{text}」我有点拿不准指的是哪个文件，直接告诉我文件名就行。",
                 "trigger": marker,
             }
     return None
@@ -363,6 +375,11 @@ def decide_action(state, budget, resume_answer=None):
     # ===== 第 1 层：硬规则 =====
     if state.ask and not resume_answer:
         return A_ASK_USER, "有没回答的澄清问题，先问用户", LAYER_RULE
+
+    # 硬超支最先判：预算已耗尽（含 limit≤0）立刻收口，
+    # 不能只等 remaining_ratio 的比例告警——那是"快没了"，不是"没了"
+    if budget.reason():
+        return A_FINISH, "预算已超支，立即收口", LAYER_RULE
 
     if budget.remaining_ratio() < BUDGET_FINISH_RATIO:
         return A_FINISH, f"预算只剩 {budget.remaining_ratio():.0%}，立刻收口", LAYER_RULE
@@ -494,6 +511,36 @@ def _estimate_chars(messages):
     return sum(len(json.dumps(m, ensure_ascii=False)) for m in messages)
 
 
+def _history_block(history, rounds=None, char_budget=None):
+    """把跨请求历史压成模型上下文开头的一段（组件④→组件③的唯一入口）。
+
+    组件④只回放"用户问 / 助手答"的正文（工具消息不来这里），所以 history
+    已经是干净的一问一答。这里只做两件事：
+      1. 只取最近 rounds 轮（每轮一问一答，最多 2*rounds 条）
+      2. 总量超过 char_budget 时从最早的消息开始丢——保最近、丢最旧
+
+    返回 [] 表示没有可回放的历史（调用方直接跳过，不加任何占位）。
+    """
+    if not history:
+        return []
+    rounds = rounds or config.HISTORY_REPLAY_ROUNDS
+    char_budget = char_budget or config.HISTORY_REPLAY_CHARS
+    block = []
+    total = 0
+    for msg in reversed(history):
+        role = msg.get("role")
+        content = str(msg.get("content") or "").strip()
+        # 只认一问一答；垃圾角色（system/tool）直接丢，不规整成 user 喂给模型
+        if role not in ("user", "assistant") or not content:
+            continue
+        if total + len(content) > char_budget or len(block) >= rounds * 2:
+            break
+        block.append({"role": role, "content": content})
+        total += len(content)
+    block.reverse()
+    return block
+
+
 def _trim(messages):
     """工具结果超预算时，从最旧的开始省略（不能删整条，OpenAI 格式要求成对）。"""
     result_msgs = [m for m in messages if m.get("role") == "tool"]
@@ -517,7 +564,13 @@ def _same_call_twice(last_sig, tool_calls):
     return signatures and signatures == last_sig
 
 
-def _drive(messages, budget, trace, max_rounds, verbose=False, tag="", emit=None):
+def _system_prompt(skill=None):
+    """技能提示词（如果有）拼在角色设定前面，让模型知道当前是什么模式。"""
+    extra = tools.get_skill_prompt(skill)
+    return (extra + "\n\n" if extra else "") + SYSTEM_PROMPT
+
+
+def _drive(messages, budget, trace, max_rounds, verbose=False, tag="", emit=None, skill=None):
     """跑一个"想—做—看"的小循环（ReAct）。
 
     direct/react 模式整体用它（6 轮），plan 模式的单步也用它（3 轮）。
@@ -525,8 +578,10 @@ def _drive(messages, budget, trace, max_rounds, verbose=False, tag="", emit=None
 
     emit：可选的事件回调（流式输出用）。传了就把"调了什么工具、返回了什么、
     模型正在吐什么字"实时报出去；不传则行为与原来完全一致。
+
+    skill：按技能过滤工具清单（见 tools.get_tool_specs）。
     """
-    tool_specs = tools.get_tool_specs()
+    tool_specs = tools.get_tool_specs(skill)
     on_delta = (lambda chunk: emit({"type": "delta", "text": chunk})) if emit else None
     last_sig = None
     repeat_hits = 0
@@ -683,19 +738,23 @@ def _carried_context(steps, before_id, limit=None):
     return "\n".join(lines)
 
 
-def _execute(state, budget, trace, verbose=False, emit=None):
+def _execute(state, budget, trace, verbose=False, emit=None, skill=None, history=None):
     """EXECUTE 动作。
 
     direct/react 模式：整件事当成一步跑（ReAct，最多 6 轮）。
     plan 模式：跑当前第一个 pending 步骤，**用独立的一小段消息账本**，
     只装"总目标 + 当前这步 + 前序步骤的精简结果 + 这步自己的工具结果"。
+
+    history：跨请求的对话历史（组件④给），放在 system 之后、当前问题之前，
+    让模型记得之前聊过什么——但只保留最近几轮，旧的不回放。
     """
     if not state.plan:
         # 没有计划 → 说明是 direct / react 模式，整件事一步跑完
-        messages = [{"role": "system", "content": SYSTEM_PROMPT}]
+        messages = [{"role": "system", "content": _system_prompt(skill)}]
+        messages.extend(_history_block(history))
         messages.append({"role": "user", "content": state.goal})
         give_tools = state.mode != "direct"
-        out = (_drive(messages, budget, trace, MAX_ROUNDS, verbose, emit=emit)
+        out = (_drive(messages, budget, trace, MAX_ROUNDS, verbose, emit=emit, skill=skill)
                if give_tools
                else _direct_answer(messages, budget, trace, verbose, emit=emit))
         state.last_result = out["text"]
@@ -712,12 +771,13 @@ def _execute(state, budget, trace, verbose=False, emit=None):
     parts.append("只完成当前这一步，不要顺手做别的事。")
 
     messages = [
-        {"role": "system", "content": SYSTEM_PROMPT},
-        {"role": "user", "content": "\n\n".join(parts)},
+        {"role": "system", "content": _system_prompt(skill)},
     ]
+    messages.extend(_history_block(history))
+    messages.append({"role": "user", "content": "\n\n".join(parts)})
     before = len(trace)
     out = _drive(messages, budget, trace, config.STEP_ROUNDS, verbose,
-                 tag=f"step{step.id}", emit=emit)
+                 tag=f"step{step.id}", emit=emit, skill=skill)
     step.tool_calls = sum(1 for t in trace[before:] if t.get("action") == "tool")
 
     step.result = (out["text"] or "").strip()[:STEP_RESULT_CHARS]
@@ -835,7 +895,7 @@ def _replan(state, budget, trace, verbose=False, emit=None):
 def _summarize(state, budget, trace, verbose=False, emit=None):
     """FINISH 动作：把各步结果汇总成给用户的答案（不能省，否则暴露中间产物）。"""
     if not state.plan:
-        return state.last_result or ""
+        return getattr(state, "last_result", None) or ""
 
     info_lines = []
     for s in state.plan:
@@ -869,13 +929,15 @@ def _should_escalate(state, trace):
     return failures >= 2
 
 
-def run(user_text, history=None, resume_answer=None, verbose=True, emit=None):
+def run(user_text, history=None, resume_answer=None, verbose=True, emit=None, skill=None):
     """跑一轮完整的 Agent 循环。
 
-    history        ：跨请求的对话历史（组件④给）
+    history        ：跨请求的对话历史（组件④给）。会回放进模型上下文
+                     （最近 HISTORY_REPLAY_ROUNDS 轮，旧的丢），模型记得之前聊过什么
     resume_answer  ：上一轮 ASK_USER 的用户回复。传了就不再重复问，直接把它拼进目标。
     emit           ：可选的事件回调（流式输出用）。每有调度决策/工具调用/答案增量
                      就调一次 emit(event_dict)；不传则行为与原来完全一致。
+    skill          ：技能 id（见 tools.SKILLS）。决定模型能看到哪些工具和技能提示词。
 
     返回结构保持向下兼容，main.py / session_store / tracer 都不用改。
     """
@@ -941,7 +1003,7 @@ def run(user_text, history=None, resume_answer=None, verbose=True, emit=None):
                 print(f"        计划降级：{plan_status}（等价于按 ReAct 跑）")
 
         elif action == A_EXECUTE:
-            _execute(state, budget, trace, verbose, emit=emit)
+            _execute(state, budget, trace, verbose, emit=emit, skill=skill, history=history)
             # 加码：react 没跑通 → 切成 plan 模式重新走
             if state.mode == "react" and not state.plan and _should_escalate(state, trace) \
                     and not budget.reason():

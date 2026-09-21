@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import AuthPage from "./components/AuthPage";
+import MobileFiles from "./components/MobileFiles";
 import Workspace from "./components/Workspace";
 import {
   AuthUser,
@@ -78,6 +79,14 @@ export default function App() {
     setPhase("guest");
   }, []);
 
+  // 极简路由：只看 hash。`#/mobile` = 手机端文件页，其余都是聊天主界面。
+  const [mobile, setMobile] = useState(() => window.location.hash.startsWith("#/mobile"));
+  useEffect(() => {
+    const onHash = () => setMobile(window.location.hash.startsWith("#/mobile"));
+    window.addEventListener("hashchange", onHash);
+    return () => window.removeEventListener("hashchange", onHash);
+  }, []);
+
   if (phase === "checking") {
     return (
       <div className="boot">
@@ -89,6 +98,10 @@ export default function App() {
 
   if (phase === "guest") {
     return <AuthPage onAuthed={handleAuthed} />;
+  }
+
+  if (mobile) {
+    return <MobileFiles user={user as AuthUser} />;
   }
 
   return <Workspace user={user as AuthUser} onLogout={handleLogout} />;

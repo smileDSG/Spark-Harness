@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { ChatMessage } from "../types";
+import { SkillInfo } from "../api";
 import MessageBubble from "./MessageBubble";
 
 interface Props {
@@ -9,9 +10,13 @@ interface Props {
   onSend: (text: string) => void;
   /** 流式进行中的实时状态；null 表示当前没有流式任务（回落到三点动画）。 */
   live: { status: string; text: string } | null;
+  /** 技能列表与当前选中项（为空数组时隐藏选择器，保持与旧版一致）。 */
+  skills: SkillInfo[];
+  skillId: string | null;
+  onSkillChange: (id: string) => void;
 }
 
-export default function Chat({ messages, thinking, disabled, onSend, live }: Props) {
+export default function Chat({ messages, thinking, disabled, onSend, live, skills, skillId, onSkillChange }: Props) {
   const [draft, setDraft] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -66,6 +71,23 @@ export default function Chat({ messages, thinking, disabled, onSend, live }: Pro
       </div>
 
       <div className="composer">
+        {skills.length > 0 && (
+          <div className="skill-bar" role="tablist" aria-label="选择技能">
+            {skills.map((s) => (
+              <button
+                key={s.id}
+                role="tab"
+                aria-selected={skillId === s.id}
+                title={s.description}
+                className={"skill-chip" + (skillId === s.id ? " active" : "")}
+                onClick={() => onSkillChange(s.id)}
+                disabled={thinking || disabled}
+              >
+                {s.name}
+              </button>
+            ))}
+          </div>
+        )}
         <textarea
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
