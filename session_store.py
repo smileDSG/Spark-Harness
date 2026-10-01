@@ -113,6 +113,24 @@ def init_db():
             conn.execute(
                 "CREATE INDEX IF NOT EXISTS idx_messages_session ON messages(session_id, id)"
             )
+            conn.execute(
+                """
+                CREATE TABLE IF NOT EXISTS session_summaries (
+                    session_id       TEXT PRIMARY KEY,
+                    text              TEXT NOT NULL,
+                    version           INTEGER NOT NULL DEFAULT 1,
+                    source            TEXT NOT NULL DEFAULT 'deterministic',
+                    covered_messages INTEGER NOT NULL DEFAULT 0,
+                    covered_message_id INTEGER NOT NULL DEFAULT 0,
+                    updated_at        TEXT,
+                    fallback          INTEGER NOT NULL DEFAULT 0
+                )
+                """
+            )
+            _ensure_column(
+                conn, "session_summaries", "covered_message_id",
+                "INTEGER NOT NULL DEFAULT 0",
+            )
     finally:
         conn.close()
 
@@ -193,11 +211,112 @@ def save_turn(session_id, user_text, outcome):
         _insert_message(session_id, "tool", summary[:MAX_TOOL_SUMMARY_CHARS])
 
     _insert_message(session_id, "assistant", outcome.get("answer", ""))
+    summary = outcome.get("history_summary")
+    if isinstance(summary, dict) and str(summary.get("text") or "").strip():
+        save_summary(
+            session_id,
+            summary,
+            expected_version=outcome.get("history_summary_base_version"),
+        )
     _touch_session(session_id)
     return True
 
 
-def load_history(session_id, turns=None):
+def save_summary(session_id, summary, *, expected_version=None):
+    """保存会话级滚动摘要；可用版本号做 CAS，防止旧请求覆盖新摘要。"""
+    if not session_id or not isinstance(summary, dict):
+        return False
+    text = str(summary.get("text") or "").strip()
+    if not text:
+        return False
+    init_db()
+    version = int(summary.get("version") or 1)
+    covered_message_id = int(summary.get("covered_message_id") or 0)
+    conn = _connect()
+    try:
+        # IMMEDIATE 锁让“读取当前版本 -> 条件写入”成为一个真正的 CAS。
+        conn.execute("BEGIN IMMEDIATE")
+        row = conn.execute(
+            "SELECT version FROM session_summaries WHERE session_id = ?",
+            (session_id,),
+        ).fetchone()
+        current_version = int(row["version"] or 0) if row else 0
+        if expected_version is not None and current_version != int(expected_version):
+            conn.rollback()
+            return False
+        if expected_version is None and current_version > version:
+            conn.rollback()
+            return False
+        params = (
+            text,
+            version,
+            str(summary.get("source") or "deterministic"),
+            int(summary.get("covered_messages") or 0),
+            covered_message_id,
+            str(summary.get("updated_at") or _now()),
+            1 if summary.get("fallback") else 0,
+            session_id,
+        )
+        if row is None:
+            conn.execute(
+                """
+                INSERT INTO session_summaries
+                    (session_id, text, version, source, covered_messages,
+                     covered_message_id, updated_at, fallback)
+                VALUES (?, ?, ?, ?, ?, ?, ?, ?)
+                """,
+                (session_id, text, version, params[2], params[3], covered_message_id, params[5], params[6]),
+            )
+        else:
+            conn.execute(
+                """
+                UPDATE session_summaries
+                SET text=?, version=?, source=?, covered_messages=?,
+                    covered_message_id=?, updated_at=?, fallback=?
+                WHERE session_id=?
+                """,
+                params,
+            )
+        conn.commit()
+    except sqlite3.OperationalError as err:
+        conn.rollback()
+        raise SessionError(f"写入会话摘要失败：{err}") from err
+    finally:
+        conn.close()
+    return True
+
+
+def load_summary(session_id):
+    """读取会话滚动摘要；不存在时返回 None。"""
+    if not session_id:
+        return None
+    init_db()
+    conn = _connect()
+    try:
+        row = conn.execute(
+            """
+            SELECT text, version, source, covered_messages, covered_message_id,
+                   updated_at, fallback
+            FROM session_summaries WHERE session_id = ?
+            """,
+            (session_id,),
+        ).fetchone()
+    finally:
+        conn.close()
+    if row is None:
+        return None
+    return {
+        "text": row["text"],
+        "version": int(row["version"] or 1),
+        "source": row["source"] or "deterministic",
+        "covered_messages": int(row["covered_messages"] or 0),
+        "covered_message_id": int(row["covered_message_id"] or 0),
+        "updated_at": row["updated_at"] or "",
+        "fallback": bool(row["fallback"]),
+    }
+
+
+def load_history(session_id, turns=None, *, include_ids=False):
     """取出最近几轮"对话正文"，整理成组件③认识的账本格式。
 
     注意：只取 user / assistant 两类消息，工具消息一律跳过（不回放）。
@@ -210,7 +329,7 @@ def load_history(session_id, turns=None):
     try:
         rows = conn.execute(
             """
-            SELECT role, content FROM messages
+            SELECT id, role, content, created_at FROM messages
             WHERE session_id = ? AND role IN ('user', 'assistant')
             ORDER BY id DESC LIMIT ?
             """,
@@ -226,7 +345,11 @@ def load_history(session_id, turns=None):
             continue
         if len(content) > MAX_REPLAY_CHARS:
             content = content[:MAX_REPLAY_CHARS] + "…（历史消息已截断）"
-        history.append({"role": row["role"], "content": content})
+        item = {"role": row["role"], "content": content}
+        if include_ids:
+            item["message_id"] = int(row["id"])
+            item["created_at"] = row["created_at"] or ""
+        history.append(item)
     return history
 
 
@@ -288,6 +411,7 @@ def cleanup_old(days=30):
             ]
             for sid in old_ids:
                 conn.execute("DELETE FROM messages WHERE session_id = ?", (sid,))
+                conn.execute("DELETE FROM session_summaries WHERE session_id = ?", (sid,))
             conn.execute("DELETE FROM sessions WHERE updated_at < ?", (deadline,))
         return len(old_ids)
     finally:

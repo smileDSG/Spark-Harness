@@ -1,0 +1,39 @@
+{
+  "groups": {
+    "oracle_evidence": {
+      "answerable_n": 16,
+      "answerable_grades": {
+        "wrong": 8,
+        "partial": 3,
+        "correct": 5
+      },
+      "unknown_n": 4,
+      "unknown_correct": 4,
+      "mean_model_tokens": 636.5,
+      "max_estimated_total_tokens": 2819
+    },
+    "oracle_temporal_prompt": {
+      "answerable_n": 16,
+      "answerable_grades": {
+        "correct": 7,
+        "partial": 3,
+        "wrong": 6
+      },
+      "unknown_n": 4,
+      "unknown_correct": 4,
+      "mean_model_tokens": 696,
+      "max_estimated_total_tokens": 2886
+    }
+  },
+  "hard_checks": {
+    "run_errors": 0,
+    "over_budget": 0,
+    "missing_evidence": 0,
+    "foreign_or_missing_memory": 0,
+    "gold_field_leakage": 0
+  },
+  "answerable_correct_delta": 2,
+  "token_increase": 0.0935,
+  "candidate_gate": false,
+  "scope": "authored Chinese scenarios; single-agent source grading; one run per arm"
+}

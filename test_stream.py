@@ -94,6 +94,46 @@ def test_stream_text_deltas(monkey_records):
     check("A2 增量顺序与内容", deltas, ["你", "好", "世界"])
     check("A3 流式也拿得到 tokens", out["tokens"], 7)
     check("A4 无工具调用", out["tool_calls"], [])
+    check("A4a 流式 TTFT 非负", out["ttft_seconds"] >= 0, True)
+
+
+def test_stream_utf8_without_charset():
+    """SSE 没声明 charset 时也必须按 UTF-8 解码中文正文和工具参数。"""
+    payloads = [
+        {"choices": [{"delta": {"content": "好的，读取计划.md"}}]},
+        {"choices": [{"delta": {"tool_calls": [
+            {"index": 0, "id": "call_cn", "type": "function",
+             "function": {"name": "read_file",
+                          "arguments": '{"path":"计划.md"}'}}
+        ]}}]},
+    ]
+    raw_lines = [
+        ("data: " + json.dumps(item, ensure_ascii=False)).encode("utf-8")
+        for item in payloads
+    ] + [b"data: [DONE]"]
+
+    class CharsetlessStreamResp:
+        status_code = 200
+        encoding = "ISO-8859-1"
+
+        def iter_lines(self, decode_unicode=True):
+            if decode_unicode:
+                return iter(line.decode(self.encoding) for line in raw_lines)
+            return iter(raw_lines)
+
+    model_client.requests.post = lambda *a, **k: CharsetlessStreamResp()
+    out = model_client.chat(
+        [{"role": "user", "content": "读取计划.md"}],
+        tools=[],
+        on_delta=lambda text: None,
+    )
+
+    check("A5 UTF-8 中文正文不乱码", out["text"], "好的，读取计划.md")
+    check(
+        "A6 UTF-8 中文工具参数不乱码",
+        out["tool_calls"][0]["function"]["arguments"],
+        '{"path":"计划.md"}',
+    )
 
 
 def test_stream_tool_call_assembly():
@@ -112,7 +152,8 @@ def test_stream_tool_call_assembly():
     out = model_client.chat([{"role": "user", "content": "hi"}], tools=[], on_delta=lambda t: None)
     want = [{"id": "call_1", "type": "function",
              "function": {"name": "read_note", "arguments": "{\"path\":\"a.md\"}"}}]
-    check("A5 流式 tool_calls 拼装", out["tool_calls"], want)
+    check("A7 流式 tool_calls 拼装", out["tool_calls"], want)
+    check("A7a 工具增量 TTFT 非负", out["ttft_seconds"] >= 0, True)
 
 
 def test_stream_fallback_on_400():
@@ -131,9 +172,10 @@ def test_stream_fallback_on_400():
     model_client.requests.post = fake_post
     deltas = []
     out = model_client.chat([{"role": "user", "content": "hi"}], on_delta=deltas.append)
-    check("A6 400 后退化拿到回答", out["text"], "退化成功")
-    check("A7 退化请求不带 stream", ("stream" in bodies[-1]), False)
-    check("A8 退化时没有假增量", deltas, [])
+    check("A8 400 后退化拿到回答", out["text"], "退化成功")
+    check("A9 退化请求不带 stream", ("stream" in bodies[-1]), False)
+    check("A10 退化时没有假增量", deltas, [])
+    check("A10a 退化没有 TTFT", out["ttft_seconds"], None)
 
 
 # ==================== B 组：agent_loop emit 钩子 ====================
@@ -247,7 +289,13 @@ def test_agent_stream_endpoint():
     token = auth_store.register(uname, "pass123456", code)["token"]
     headers = {"Authorization": f"Bearer {token}"}
 
-    def fake_run(text, history=None, resume_answer=None, verbose=True, emit=None):
+    captured = {}
+
+    def fake_run(
+        text, history=None, resume_answer=None, verbose=True, emit=None, skill=None, **kwargs
+    ):
+        captured.update(kwargs)
+        captured["resume_answer"] = resume_answer
         if emit:
             emit({"type": "delta", "text": "你"})
             emit({"type": "delta", "text": "好"})
@@ -261,11 +309,8 @@ def test_agent_stream_endpoint():
 
     origin_run = agent_loop.run
     agent_loop.run = fake_run
-    try:
-        client = TestClient(main.app, raise_server_exceptions=False)
-        resp = client.post("/agent/stream", json={"text": "你好"}, headers=headers)
-    finally:
-        agent_loop.run = origin_run
+    client = TestClient(main.app, raise_server_exceptions=False)
+    resp = client.post("/agent/stream", json={"text": "你好"}, headers=headers)
 
     check("C1 状态码 200", resp.status_code, 200)
     check("C2 Content-Type 是 text/event-stream",
@@ -282,6 +327,23 @@ def test_agent_stream_endpoint():
     check("C7 done 带全量回答", done.get("answer"), "你好")
     check("C8 done 带会话编号", bool(done.get("session_id")), True)
     check("C9 done 带 trace_id", done.get("trace_id"), "t-test")
+    check("C10 HTTP 桥接传入 session_id", captured.get("session_id"), done.get("session_id"))
+    check("C10a HTTP 桥接传入认证 owner", captured.get("owner_id"), uname)
+
+    resume_resp = client.post(
+        "/agent/stream",
+        json={
+            "text": "计划.md",
+            "session_id": done.get("session_id"),
+            "resume_run_id": "run-paused",
+            "resume_answer": "计划.md",
+        },
+        headers=headers,
+    )
+    check("C11 恢复请求仍成功", resume_resp.status_code, 200)
+    check("C12 HTTP 桥接传入 resume_run_id", captured.get("resume_run_id"), "run-paused")
+    check("C13 HTTP 桥接传入 resume_answer", captured.get("resume_answer"), "计划.md")
+    agent_loop.run = origin_run
 
 
 # ==================== D 组：StreamCollector 拼装器 ====================
@@ -352,7 +414,10 @@ def test_run_stream_async():
     import asyncio
     import agent_stream
 
-    def fake_run(text, history=None, resume_answer=None, verbose=True, emit=None):
+    captured = {}
+
+    def fake_run(text, history=None, resume_answer=None, verbose=True, emit=None, **kwargs):
+        captured.update(kwargs)
         if emit:
             emit({"type": "delta", "text": "你"})
             emit({"type": "delta", "text": "好"})
@@ -389,6 +454,7 @@ def test_run_stream_async():
     check("E2 末块是 done", types[-1], "done")
     check("E3 done 带全量回答", chunks[-1].get("answer"), "你好")
     check("E4 done 带 trace_id", chunks[-1].get("trace_id"), "t-async")
+    check("E4b 异步桥接保留恢复参数", captured.get("resume_run_id"), None)
 
     check("E5 模型挂了给 error 块", err_chunks[-1].get("type"), "error")
     contains("E6 error 带人话提示", err_chunks[-1].get("message", ""), "模型挂了")
@@ -400,6 +466,7 @@ def test_run_stream_async():
 def main():
     print("\n=== A 组：model_client 流式解析 ===")
     test_stream_text_deltas(None)
+    test_stream_utf8_without_charset()
     test_stream_tool_call_assembly()
     test_stream_fallback_on_400()
 

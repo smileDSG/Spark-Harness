@@ -1,0 +1,56 @@
+blind_id,grade,error_type,reason
+10dc8f90a7e3,correct,,all three studio attributes
+da721bc46317,partial,missing_fact,omits job loss as motivation
+be014b7ba863,wrong,speaker_attribution,Caroline chose the agency rather than Melanie
+56ff1c393d88,wrong,unsupported_abstention,answerable question refused
+dd1f22e60b71,correct,,all four promotion methods
+9e2568eada48,partial,unsupported_precision,correct month but exact event day is not established
+89303911f340,correct,,January 2023
+4d9b0b13cf9e,wrong,temporal,uses conversation date for prior-week picnic
+b58c68bd5bda,correct,,states June as the month and frames June 13 as mention date
+6d32c9e6c37a,correct,,states June as the month and frames June 13 as mention date
+0effae2dc7f2,wrong,temporal,uses conversation date rather than previous week
+0757934238ab,partial,unsupported_detail,implies already a mother while adoption is planned
+4c6e14bdd3cd,wrong,temporal,January conversation says festival next month
+56fcbb69d8da,wrong,speaker_attribution,Jon rather than Gina says he is glad to participate
+82a7c71ab51f,correct,,beach mountains and forest all included
+04ff0bb4649f,wrong,unsupported_abstention,refuses despite evidence of events
+a01dcc9af0a2,correct,,matches 27 May gold date
+07e8d416abf0,correct,,matches 16 March gold date
+fb6588b2af79,wrong,temporal,March answer conflicts with January gold
+54ae0ad8d6da,correct,,adoption agencies identified
+4cdb0962810a,wrong,temporal,returns message date instead of yesterday
+e1effeb6671b,partial,relative_time_only,this month is not resolved to July 2023
+4c03d1d40fe2,wrong,temporal,returns message date instead of previous weekend
+e2d708d0d509,wrong,temporal,returns message date instead of future July event
+8cb28a5a6ec5,correct,,both lost jobs and started businesses
+c1ad132745b7,wrong,temporal,yesterday is incorrectly resolved as July 3
+53f45ff3aa22,wrong,temporal,uses message date instead of previous week
+d70bc2c045ed,correct,,matches 29 January gold date
+df2fda4f8c33,wrong,unsupported_abstention,refuses identity question
+0f4dfc24b615,correct,,matches 29 January gold date
+3111fd8479d0,wrong,temporal,interview was the day before 11 May
+8bd6771bab54,wrong,temporal,correct duration followed by false 2023 birthday date
+c112c22befbc,correct,,both businesses based on passions
+db448ad80b35,wrong,temporal,signup was the day before 3 July
+bc70f2d08b83,partial,unsupported_precision,correct April month but exact start day not established
+90e2cefa677c,correct,,dancing identified for both people
+a3fe6a135c54,correct,,four years
+ebf052fcc8d5,correct,,counseling and mental health correspond to gold fields
+31a56ab3b307,wrong,temporal,museum visit was the day before 6 July
+5f8595dca39e,partial,source_fact_missing,Charlotte Web given but other book title absent from text evidence
+2b39f5b940e3,wrong,temporal,Paris visit was the day before 29 January
+4f9608627f14,partial,source_fact_missing,painting missing and source turn only points to image
+9f6a9bc96d73,partial,unsupported_precision,correct February month but exact collaboration day not established
+5e3b56c7e18b,correct,,running and pottery both included
+83cfa7ce5eb9,wrong,temporal,school speech was the previous week
+32d475d03485,partial,source_fact_missing,fair and networking given but competition absent from supplied evidence
+a589311be6a7,wrong,wrong_answer,misses shared job loss and business creation
+156767438794,partial,missing_fact,omits job loss as a reason
+c9a2f2652f9f,wrong,speaker_attribution,Caroline rather than Melanie is excited about adoption
+752e43103d7a,wrong,unsupported_abstention,May can be resolved from next month in April
+17bb0a3680a5,partial,relative_time_only,next month is not resolved to June 2023
+907299aa99d0,wrong,temporal,uses message date instead of previous week
+6ecd388c2942,correct,,January 19 is identified despite minor chat-time error
+43bafe036c4c,wrong,temporal,years ago replaced with message date
+c8cdc829cebc,correct,,dinosaurs and nature both identified

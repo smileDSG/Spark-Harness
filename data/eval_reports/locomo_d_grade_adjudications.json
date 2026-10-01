@@ -1,0 +1,23 @@
+[
+  {
+    "sample_id": "conv-26",
+    "question_index": 5,
+    "condition": "chronological_memory",
+    "grade": "wrong",
+    "reason": "回答把比赛时间说成 5 月 25 日；来源写的是 5 月 25 日发言时的 last Saturday。gold 的周日说法也与来源冲突，不能把该回答判为部分正确。"
+  },
+  {
+    "sample_id": "conv-30",
+    "question_index": 24,
+    "condition": "baseline",
+    "grade": "wrong",
+    "reason": "回答明确表示不知道、没有列出 fair、networking events 或 dance competition；自动评分虚构了答案内容。"
+  },
+  {
+    "sample_id": "conv-30",
+    "question_index": 24,
+    "condition": "chronological_memory",
+    "grade": "wrong",
+    "reason": "回答列的是准备商业计划和导师指导，均不是 gold 所问的 fair、networking events、dance competition；自动评分把来源文本当成了回答内容。"
+  }
+]

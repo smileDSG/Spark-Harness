@@ -1,0 +1,43 @@
+[
+  {
+    "id": "valid_progression",
+    "previous": {"text": "已确认 Python", "version": 1, "covered_message_id": 2},
+    "candidate": {"text": "已确认 Python；目录为 notes", "version": 2, "covered_message_id": 4},
+    "required_facts": ["Python", "notes"],
+    "expected_accept": true
+  },
+  {
+    "id": "empty_candidate",
+    "previous": {"text": "保留旧摘要", "version": 1, "covered_message_id": 2},
+    "candidate": {"text": "", "version": 2, "covered_message_id": 4},
+    "expected_accept": false
+  },
+  {
+    "id": "over_budget",
+    "previous": {"text": "旧摘要", "version": 1, "covered_message_id": 2},
+    "candidate": {"text": "超长候选摘要xxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxxx", "version": 2, "covered_message_id": 4},
+    "max_tokens": 10,
+    "expected_accept": false
+  },
+  {
+    "id": "version_cursor_regression",
+    "previous": {"text": "中文回答", "version": 3, "covered_message_id": 8},
+    "candidate": {"text": "中文回答", "version": 2, "covered_message_id": 7},
+    "expected_accept": false
+  },
+  {
+    "id": "required_fact_missing",
+    "previous": {"text": "已确认 Python", "version": 1, "covered_message_id": 2},
+    "candidate": {"text": "已确认项目目录", "version": 2, "covered_message_id": 4},
+    "required_facts": ["Python"],
+    "expected_accept": false
+  },
+  {
+    "id": "forbidden_fact_present",
+    "previous": {"text": "使用中文", "version": 1, "covered_message_id": 2},
+    "candidate": {"text": "改用英文", "version": 2, "covered_message_id": 4},
+    "forbidden_facts": ["英文"],
+    "expected_accept": false
+  }
+]
+

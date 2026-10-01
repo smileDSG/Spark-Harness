@@ -1,0 +1,907 @@
+{
+  "schema_version": 1,
+  "dataset_sha256": "553cd5a15e25f2ceccc6ed185221eba645080c93e5b91087560a91aa5961f365",
+  "seed": 20260926,
+  "items": [
+    {
+      "sample_id": "conv-41",
+      "question_index": 7,
+      "category": 1,
+      "multi_evidence": true,
+      "distance": 29,
+      "recency": "far",
+      "manifest_id": "38901ab6d0401965"
+    },
+    {
+      "sample_id": "conv-41",
+      "question_index": 52,
+      "category": 1,
+      "multi_evidence": true,
+      "distance": 11,
+      "recency": "near",
+      "manifest_id": "eb696909bb92c152"
+    },
+    {
+      "sample_id": "conv-42",
+      "question_index": 76,
+      "category": 1,
+      "multi_evidence": true,
+      "distance": 11,
+      "recency": "near",
+      "manifest_id": "fd5e430e35257be2"
+    },
+    {
+      "sample_id": "conv-42",
+      "question_index": 82,
+      "category": 1,
+      "multi_evidence": true,
+      "distance": 26,
+      "recency": "far",
+      "manifest_id": "f4027c79b5a3fffb"
+    },
+    {
+      "sample_id": "conv-43",
+      "question_index": 26,
+      "category": 1,
+      "multi_evidence": true,
+      "distance": 12,
+      "recency": "near",
+      "manifest_id": "d9aac827a82c6410"
+    },
+    {
+      "sample_id": "conv-43",
+      "question_index": 38,
+      "category": 1,
+      "multi_evidence": true,
+      "distance": 28,
+      "recency": "far",
+      "manifest_id": "63cd85d860ec6f2e"
+    },
+    {
+      "sample_id": "conv-43",
+      "question_index": 48,
+      "category": 1,
+      "multi_evidence": false,
+      "distance": 11,
+      "recency": "near",
+      "manifest_id": "3f0941f0f78a97bd"
+    },
+    {
+      "sample_id": "conv-44",
+      "question_index": 21,
+      "category": 1,
+      "multi_evidence": true,
+      "distance": 22,
+      "recency": "far",
+      "manifest_id": "4583e040cf5f5055"
+    },
+    {
+      "sample_id": "conv-44",
+      "question_index": 31,
+      "category": 1,
+      "multi_evidence": true,
+      "distance": 14,
+      "recency": "near",
+      "manifest_id": "ee06e17476b23b20"
+    },
+    {
+      "sample_id": "conv-47",
+      "question_index": 27,
+      "category": 1,
+      "multi_evidence": true,
+      "distance": 18,
+      "recency": "far",
+      "manifest_id": "a8839f06302baa15"
+    },
+    {
+      "sample_id": "conv-47",
+      "question_index": 40,
+      "category": 1,
+      "multi_evidence": true,
+      "distance": 29,
+      "recency": "far",
+      "manifest_id": "228f278727e73228"
+    },
+    {
+      "sample_id": "conv-47",
+      "question_index": 49,
+      "category": 1,
+      "multi_evidence": true,
+      "distance": 11,
+      "recency": "near",
+      "manifest_id": "d0deee5b5fdd046d"
+    },
+    {
+      "sample_id": "conv-48",
+      "question_index": 24,
+      "category": 1,
+      "multi_evidence": true,
+      "distance": 26,
+      "recency": "far",
+      "manifest_id": "6d73f7f51f2911fa"
+    },
+    {
+      "sample_id": "conv-48",
+      "question_index": 77,
+      "category": 1,
+      "multi_evidence": true,
+      "distance": 3,
+      "recency": "near",
+      "manifest_id": "4457d22ad5ec147d"
+    },
+    {
+      "sample_id": "conv-49",
+      "question_index": 15,
+      "category": 1,
+      "multi_evidence": false,
+      "distance": 22,
+      "recency": "far",
+      "manifest_id": "904294b258ac7c9b"
+    },
+    {
+      "sample_id": "conv-49",
+      "question_index": 29,
+      "category": 1,
+      "multi_evidence": true,
+      "distance": 20,
+      "recency": "far",
+      "manifest_id": "7d60076ffa0ee5e8"
+    },
+    {
+      "sample_id": "conv-49",
+      "question_index": 55,
+      "category": 1,
+      "multi_evidence": true,
+      "distance": 14,
+      "recency": "near",
+      "manifest_id": "144f7268f6e94b2d"
+    },
+    {
+      "sample_id": "conv-50",
+      "question_index": 3,
+      "category": 1,
+      "multi_evidence": true,
+      "distance": 28,
+      "recency": "far",
+      "manifest_id": "353bd5c277df39af"
+    },
+    {
+      "sample_id": "conv-50",
+      "question_index": 45,
+      "category": 1,
+      "multi_evidence": true,
+      "distance": 9,
+      "recency": "near",
+      "manifest_id": "027c7e6c0a7ca1c9"
+    },
+    {
+      "sample_id": "conv-50",
+      "question_index": 54,
+      "category": 1,
+      "multi_evidence": true,
+      "distance": 5,
+      "recency": "near",
+      "manifest_id": "d1a71d4575549233"
+    },
+    {
+      "sample_id": "conv-41",
+      "question_index": 1,
+      "category": 2,
+      "multi_evidence": false,
+      "distance": 30,
+      "recency": "far",
+      "manifest_id": "6a56d0ea3001d5e6"
+    },
+    {
+      "sample_id": "conv-41",
+      "question_index": 20,
+      "category": 2,
+      "multi_evidence": true,
+      "distance": 21,
+      "recency": "far",
+      "manifest_id": "baa0a818716b8dba"
+    },
+    {
+      "sample_id": "conv-42",
+      "question_index": 26,
+      "category": 2,
+      "multi_evidence": false,
+      "distance": 15,
+      "recency": "far",
+      "manifest_id": "c8d92a1a8ad9767d"
+    },
+    {
+      "sample_id": "conv-42",
+      "question_index": 86,
+      "category": 2,
+      "multi_evidence": false,
+      "distance": 0,
+      "recency": "near",
+      "manifest_id": "c694c8f095745731"
+    },
+    {
+      "sample_id": "conv-43",
+      "question_index": 20,
+      "category": 2,
+      "multi_evidence": true,
+      "distance": 26,
+      "recency": "far",
+      "manifest_id": "a9eb57eccbd40975"
+    },
+    {
+      "sample_id": "conv-43",
+      "question_index": 47,
+      "category": 2,
+      "multi_evidence": false,
+      "distance": 17,
+      "recency": "far",
+      "manifest_id": "9224b5cb97ffefd3"
+    },
+    {
+      "sample_id": "conv-43",
+      "question_index": 69,
+      "category": 2,
+      "multi_evidence": false,
+      "distance": 1,
+      "recency": "near",
+      "manifest_id": "5f0e6834aaf52726"
+    },
+    {
+      "sample_id": "conv-44",
+      "question_index": 37,
+      "category": 2,
+      "multi_evidence": false,
+      "distance": 3,
+      "recency": "near",
+      "manifest_id": "392a05e087eb4923"
+    },
+    {
+      "sample_id": "conv-44",
+      "question_index": 47,
+      "category": 2,
+      "multi_evidence": true,
+      "distance": 4,
+      "recency": "near",
+      "manifest_id": "9e02fed6c96cc4bf"
+    },
+    {
+      "sample_id": "conv-47",
+      "question_index": 31,
+      "category": 2,
+      "multi_evidence": true,
+      "distance": 15,
+      "recency": "far",
+      "manifest_id": "8072916b1b52f26f"
+    },
+    {
+      "sample_id": "conv-47",
+      "question_index": 47,
+      "category": 2,
+      "multi_evidence": false,
+      "distance": 8,
+      "recency": "near",
+      "manifest_id": "ec94bb0694d61f76"
+    },
+    {
+      "sample_id": "conv-48",
+      "question_index": 27,
+      "category": 2,
+      "multi_evidence": false,
+      "distance": 26,
+      "recency": "far",
+      "manifest_id": "946c4de1bc2929da"
+    },
+    {
+      "sample_id": "conv-48",
+      "question_index": 46,
+      "category": 2,
+      "multi_evidence": true,
+      "distance": 27,
+      "recency": "far",
+      "manifest_id": "9cee660be9810bb4"
+    },
+    {
+      "sample_id": "conv-48",
+      "question_index": 71,
+      "category": 2,
+      "multi_evidence": false,
+      "distance": 6,
+      "recency": "near",
+      "manifest_id": "314596e654213f2d"
+    },
+    {
+      "sample_id": "conv-49",
+      "question_index": 17,
+      "category": 2,
+      "multi_evidence": false,
+      "distance": 21,
+      "recency": "far",
+      "manifest_id": "ee2161dcab450c17"
+    },
+    {
+      "sample_id": "conv-49",
+      "question_index": 25,
+      "category": 2,
+      "multi_evidence": true,
+      "distance": 20,
+      "recency": "far",
+      "manifest_id": "2f5a97d57b4f52cb"
+    },
+    {
+      "sample_id": "conv-49",
+      "question_index": 68,
+      "category": 2,
+      "multi_evidence": false,
+      "distance": 7,
+      "recency": "near",
+      "manifest_id": "50f59ec22739ca49"
+    },
+    {
+      "sample_id": "conv-50",
+      "question_index": 10,
+      "category": 2,
+      "multi_evidence": false,
+      "distance": 24,
+      "recency": "far",
+      "manifest_id": "9d4a710285bbe39e"
+    },
+    {
+      "sample_id": "conv-50",
+      "question_index": 61,
+      "category": 2,
+      "multi_evidence": true,
+      "distance": 16,
+      "recency": "far",
+      "manifest_id": "703849086d227ef3"
+    },
+    {
+      "sample_id": "conv-50",
+      "question_index": 68,
+      "category": 2,
+      "multi_evidence": false,
+      "distance": 2,
+      "recency": "near",
+      "manifest_id": "8eeca294c1e31252"
+    },
+    {
+      "sample_id": "conv-41",
+      "question_index": 8,
+      "category": 3,
+      "multi_evidence": false,
+      "distance": 27,
+      "recency": "far",
+      "manifest_id": "f5c59bdcd6203efd"
+    },
+    {
+      "sample_id": "conv-41",
+      "question_index": 45,
+      "category": 3,
+      "multi_evidence": true,
+      "distance": 25,
+      "recency": "far",
+      "manifest_id": "dcad92283d12ac0b"
+    },
+    {
+      "sample_id": "conv-42",
+      "question_index": 12,
+      "category": 3,
+      "multi_evidence": true,
+      "distance": 27,
+      "recency": "far",
+      "manifest_id": "222b5d35f4e52741"
+    },
+    {
+      "sample_id": "conv-42",
+      "question_index": 73,
+      "category": 3,
+      "multi_evidence": false,
+      "distance": 1,
+      "recency": "near",
+      "manifest_id": "51999a82dc53182e"
+    },
+    {
+      "sample_id": "conv-43",
+      "question_index": 15,
+      "category": 3,
+      "multi_evidence": false,
+      "distance": 25,
+      "recency": "far",
+      "manifest_id": "80333fec2a4b5a3a"
+    },
+    {
+      "sample_id": "conv-43",
+      "question_index": 27,
+      "category": 3,
+      "multi_evidence": true,
+      "distance": 11,
+      "recency": "near",
+      "manifest_id": "682e157cbc558194"
+    },
+    {
+      "sample_id": "conv-43",
+      "question_index": 51,
+      "category": 3,
+      "multi_evidence": false,
+      "distance": 9,
+      "recency": "near",
+      "manifest_id": "69e452843e19814f"
+    },
+    {
+      "sample_id": "conv-44",
+      "question_index": 19,
+      "category": 3,
+      "multi_evidence": true,
+      "distance": 18,
+      "recency": "far",
+      "manifest_id": "96b4c540bff08748"
+    },
+    {
+      "sample_id": "conv-44",
+      "question_index": 20,
+      "category": 3,
+      "multi_evidence": true,
+      "distance": 18,
+      "recency": "far",
+      "manifest_id": "936a6174c8c829f3"
+    },
+    {
+      "sample_id": "conv-44",
+      "question_index": 43,
+      "category": 3,
+      "multi_evidence": false,
+      "distance": 17,
+      "recency": "far",
+      "manifest_id": "453ba2b0e7cd5c45"
+    },
+    {
+      "sample_id": "conv-47",
+      "question_index": 12,
+      "category": 3,
+      "multi_evidence": false,
+      "distance": 25,
+      "recency": "far",
+      "manifest_id": "24e6d843fe9b11a5"
+    },
+    {
+      "sample_id": "conv-47",
+      "question_index": 36,
+      "category": 3,
+      "multi_evidence": false,
+      "distance": 14,
+      "recency": "near",
+      "manifest_id": "cc3d2d5eaf3eef93"
+    },
+    {
+      "sample_id": "conv-47",
+      "question_index": 44,
+      "category": 3,
+      "multi_evidence": true,
+      "distance": 10,
+      "recency": "near",
+      "manifest_id": "a393d891527f7f83"
+    },
+    {
+      "sample_id": "conv-48",
+      "question_index": 11,
+      "category": 3,
+      "multi_evidence": true,
+      "distance": 28,
+      "recency": "far",
+      "manifest_id": "d687088f451d4c2c"
+    },
+    {
+      "sample_id": "conv-48",
+      "question_index": 70,
+      "category": 3,
+      "multi_evidence": false,
+      "distance": 7,
+      "recency": "near",
+      "manifest_id": "51d2eeff9d56e6a4"
+    },
+    {
+      "sample_id": "conv-49",
+      "question_index": 65,
+      "category": 3,
+      "multi_evidence": true,
+      "distance": 9,
+      "recency": "near",
+      "manifest_id": "1f50797ba4ef8381"
+    },
+    {
+      "sample_id": "conv-49",
+      "question_index": 71,
+      "category": 3,
+      "multi_evidence": false,
+      "distance": 4,
+      "recency": "near",
+      "manifest_id": "6c59091c9df972c1"
+    },
+    {
+      "sample_id": "conv-50",
+      "question_index": 7,
+      "category": 3,
+      "multi_evidence": false,
+      "distance": 26,
+      "recency": "far",
+      "manifest_id": "674638bbbc609f6a"
+    },
+    {
+      "sample_id": "conv-50",
+      "question_index": 13,
+      "category": 3,
+      "multi_evidence": false,
+      "distance": 23,
+      "recency": "far",
+      "manifest_id": "24b765a1e2aef4b1"
+    },
+    {
+      "sample_id": "conv-50",
+      "question_index": 37,
+      "category": 3,
+      "multi_evidence": true,
+      "distance": 23,
+      "recency": "far",
+      "manifest_id": "04cee5151847b849"
+    },
+    {
+      "sample_id": "conv-41",
+      "question_index": 66,
+      "category": 4,
+      "multi_evidence": false,
+      "distance": 31,
+      "recency": "far",
+      "manifest_id": "1646fa0f3d392214"
+    },
+    {
+      "sample_id": "conv-41",
+      "question_index": 129,
+      "category": 4,
+      "multi_evidence": false,
+      "distance": 7,
+      "recency": "near",
+      "manifest_id": "1e1e06411178ac88"
+    },
+    {
+      "sample_id": "conv-41",
+      "question_index": 146,
+      "category": 4,
+      "multi_evidence": false,
+      "distance": 2,
+      "recency": "near",
+      "manifest_id": "f6bcb04ba9258731"
+    },
+    {
+      "sample_id": "conv-42",
+      "question_index": 95,
+      "category": 4,
+      "multi_evidence": true,
+      "distance": 2,
+      "recency": "near",
+      "manifest_id": "af5db7052a78e083"
+    },
+    {
+      "sample_id": "conv-42",
+      "question_index": 177,
+      "category": 4,
+      "multi_evidence": false,
+      "distance": 4,
+      "recency": "near",
+      "manifest_id": "2de0742bd413dced"
+    },
+    {
+      "sample_id": "conv-43",
+      "question_index": 92,
+      "category": 4,
+      "multi_evidence": false,
+      "distance": 22,
+      "recency": "far",
+      "manifest_id": "b893543f1d24b2b9"
+    },
+    {
+      "sample_id": "conv-43",
+      "question_index": 103,
+      "category": 4,
+      "multi_evidence": true,
+      "distance": 19,
+      "recency": "far",
+      "manifest_id": "1c66283d1cf0b848"
+    },
+    {
+      "sample_id": "conv-43",
+      "question_index": 147,
+      "category": 4,
+      "multi_evidence": false,
+      "distance": 8,
+      "recency": "near",
+      "manifest_id": "a9672ddec0921125"
+    },
+    {
+      "sample_id": "conv-44",
+      "question_index": 71,
+      "category": 4,
+      "multi_evidence": false,
+      "distance": 22,
+      "recency": "far",
+      "manifest_id": "09a017f8ef214c91"
+    },
+    {
+      "sample_id": "conv-44",
+      "question_index": 119,
+      "category": 4,
+      "multi_evidence": false,
+      "distance": 1,
+      "recency": "near",
+      "manifest_id": "7c65c8ba324a2dd0"
+    },
+    {
+      "sample_id": "conv-47",
+      "question_index": 104,
+      "category": 4,
+      "multi_evidence": false,
+      "distance": 15,
+      "recency": "far",
+      "manifest_id": "bc48aefc87df744e"
+    },
+    {
+      "sample_id": "conv-47",
+      "question_index": 143,
+      "category": 4,
+      "multi_evidence": true,
+      "distance": 2,
+      "recency": "near",
+      "manifest_id": "dcb9a341d64884ec"
+    },
+    {
+      "sample_id": "conv-48",
+      "question_index": 42,
+      "category": 4,
+      "multi_evidence": true,
+      "distance": 19,
+      "recency": "far",
+      "manifest_id": "96c56642de870c5b"
+    },
+    {
+      "sample_id": "conv-48",
+      "question_index": 112,
+      "category": 4,
+      "multi_evidence": false,
+      "distance": 24,
+      "recency": "far",
+      "manifest_id": "704ccdc448da19a5"
+    },
+    {
+      "sample_id": "conv-48",
+      "question_index": 185,
+      "category": 4,
+      "multi_evidence": false,
+      "distance": 1,
+      "recency": "near",
+      "manifest_id": "ebfa5116f86a4bdd"
+    },
+    {
+      "sample_id": "conv-49",
+      "question_index": 99,
+      "category": 4,
+      "multi_evidence": false,
+      "distance": 19,
+      "recency": "far",
+      "manifest_id": "3365aa67846626d1"
+    },
+    {
+      "sample_id": "conv-49",
+      "question_index": 135,
+      "category": 4,
+      "multi_evidence": false,
+      "distance": 6,
+      "recency": "near",
+      "manifest_id": "ebd5ed1a03b1d6a2"
+    },
+    {
+      "sample_id": "conv-49",
+      "question_index": 149,
+      "category": 4,
+      "multi_evidence": true,
+      "distance": 1,
+      "recency": "near",
+      "manifest_id": "e68539219a6c6b62"
+    },
+    {
+      "sample_id": "conv-50",
+      "question_index": 114,
+      "category": 4,
+      "multi_evidence": true,
+      "distance": 10,
+      "recency": "near",
+      "manifest_id": "85d5486051fa0139"
+    },
+    {
+      "sample_id": "conv-50",
+      "question_index": 151,
+      "category": 4,
+      "multi_evidence": false,
+      "distance": 0,
+      "recency": "near",
+      "manifest_id": "20ca644ac40feb93"
+    },
+    {
+      "sample_id": "conv-41",
+      "question_index": 152,
+      "category": 5,
+      "multi_evidence": false,
+      "distance": 31,
+      "recency": "far",
+      "manifest_id": "8e05eb1ed35d96ff"
+    },
+    {
+      "sample_id": "conv-41",
+      "question_index": 162,
+      "category": 5,
+      "multi_evidence": false,
+      "distance": 23,
+      "recency": "far",
+      "manifest_id": "e7ed4dbed8057b41"
+    },
+    {
+      "sample_id": "conv-41",
+      "question_index": 174,
+      "category": 5,
+      "multi_evidence": false,
+      "distance": 14,
+      "recency": "near",
+      "manifest_id": "c9e95172bddb16e3"
+    },
+    {
+      "sample_id": "conv-42",
+      "question_index": 203,
+      "category": 5,
+      "multi_evidence": true,
+      "distance": 19,
+      "recency": "far",
+      "manifest_id": "46e278959ccca222"
+    },
+    {
+      "sample_id": "conv-42",
+      "question_index": 219,
+      "category": 5,
+      "multi_evidence": false,
+      "distance": 14,
+      "recency": "far",
+      "manifest_id": "6584cf21da93ead7"
+    },
+    {
+      "sample_id": "conv-43",
+      "question_index": 202,
+      "category": 5,
+      "multi_evidence": false,
+      "distance": 19,
+      "recency": "far",
+      "manifest_id": "661745451fa62e1f"
+    },
+    {
+      "sample_id": "conv-43",
+      "question_index": 215,
+      "category": 5,
+      "multi_evidence": true,
+      "distance": 14,
+      "recency": "near",
+      "manifest_id": "efe5fe41b2bb84f0"
+    },
+    {
+      "sample_id": "conv-43",
+      "question_index": 239,
+      "category": 5,
+      "multi_evidence": false,
+      "distance": 1,
+      "recency": "near",
+      "manifest_id": "2fad45dde05d15f9"
+    },
+    {
+      "sample_id": "conv-44",
+      "question_index": 125,
+      "category": 5,
+      "multi_evidence": false,
+      "distance": 23,
+      "recency": "far",
+      "manifest_id": "371499b1dfb0c7cd"
+    },
+    {
+      "sample_id": "conv-44",
+      "question_index": 135,
+      "category": 5,
+      "multi_evidence": false,
+      "distance": 15,
+      "recency": "near",
+      "manifest_id": "64f29d4805115446"
+    },
+    {
+      "sample_id": "conv-44",
+      "question_index": 141,
+      "category": 5,
+      "multi_evidence": false,
+      "distance": 10,
+      "recency": "near",
+      "manifest_id": "0e49f99ba91c9875"
+    },
+    {
+      "sample_id": "conv-47",
+      "question_index": 163,
+      "category": 5,
+      "multi_evidence": false,
+      "distance": 15,
+      "recency": "far",
+      "manifest_id": "d4ac732722678f90"
+    },
+    {
+      "sample_id": "conv-47",
+      "question_index": 178,
+      "category": 5,
+      "multi_evidence": false,
+      "distance": 6,
+      "recency": "near",
+      "manifest_id": "444ca831def56099"
+    },
+    {
+      "sample_id": "conv-48",
+      "question_index": 193,
+      "category": 5,
+      "multi_evidence": true,
+      "distance": 8,
+      "recency": "near",
+      "manifest_id": "9f946e46ebe42c5f"
+    },
+    {
+      "sample_id": "conv-48",
+      "question_index": 230,
+      "category": 5,
+      "multi_evidence": false,
+      "distance": 6,
+      "recency": "near",
+      "manifest_id": "bafa3ebf32a39a2c"
+    },
+    {
+      "sample_id": "conv-49",
+      "question_index": 161,
+      "category": 5,
+      "multi_evidence": false,
+      "distance": 22,
+      "recency": "far",
+      "manifest_id": "c825569795d2d036"
+    },
+    {
+      "sample_id": "conv-49",
+      "question_index": 182,
+      "category": 5,
+      "multi_evidence": false,
+      "distance": 8,
+      "recency": "near",
+      "manifest_id": "4929fb69e6d36ba1"
+    },
+    {
+      "sample_id": "conv-50",
+      "question_index": 165,
+      "category": 5,
+      "multi_evidence": false,
+      "distance": 23,
+      "recency": "far",
+      "manifest_id": "7c67bdd857b4f68d"
+    },
+    {
+      "sample_id": "conv-50",
+      "question_index": 181,
+      "category": 5,
+      "multi_evidence": true,
+      "distance": 10,
+      "recency": "near",
+      "manifest_id": "2caf74b0b364b0fd"
+    },
+    {
+      "sample_id": "conv-50",
+      "question_index": 183,
+      "category": 5,
+      "multi_evidence": false,
+      "distance": 9,
+      "recency": "near",
+      "manifest_id": "34838ec41a04a0c6"
+    }
+  ]
+}

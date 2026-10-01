@@ -1,0 +1,1202 @@
+[
+  {
+    "trace_id": "t2026092920322035aa",
+    "scenario_id": "direct_01::repeat-1",
+    "category": "direct",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292032217e43",
+    "scenario_id": "direct_02::repeat-1",
+    "category": "direct",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920322167b3",
+    "scenario_id": "direct_03::repeat-1",
+    "category": "direct",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292032226a81",
+    "scenario_id": "direct_04::repeat-1",
+    "category": "direct",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292032222780",
+    "scenario_id": "direct_05::repeat-1",
+    "category": "direct",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203223a2d3",
+    "scenario_id": "single_tool_react_01::repeat-1",
+    "category": "single_tool_react",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203225f2c4",
+    "scenario_id": "single_tool_react_02::repeat-1",
+    "category": "single_tool_react",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203226edaf",
+    "scenario_id": "single_tool_react_03::repeat-1",
+    "category": "single_tool_react",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292032275ec9",
+    "scenario_id": "single_tool_react_04::repeat-1",
+    "category": "single_tool_react",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203229d187",
+    "scenario_id": "single_tool_react_05::repeat-1",
+    "category": "single_tool_react",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292032308f13",
+    "scenario_id": "multi_tool_plan_01::repeat-1",
+    "category": "multi_tool_plan",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920324137f5",
+    "scenario_id": "multi_tool_plan_02::repeat-1",
+    "category": "multi_tool_plan",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292032530fb1",
+    "scenario_id": "multi_tool_plan_03::repeat-1",
+    "category": "multi_tool_plan",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292032569ca4",
+    "scenario_id": "multi_tool_plan_04::repeat-1",
+    "category": "multi_tool_plan",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292032581788",
+    "scenario_id": "multi_tool_plan_05::repeat-1",
+    "category": "multi_tool_plan",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203259491d",
+    "scenario_id": "reflection_01::repeat-1",
+    "category": "reflection",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292033029c5a",
+    "scenario_id": "reflection_02::repeat-1",
+    "category": "reflection",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292033042a15",
+    "scenario_id": "reflection_03::repeat-1",
+    "category": "reflection",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292033071f39",
+    "scenario_id": "reflection_04::repeat-1",
+    "category": "reflection",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920330981db",
+    "scenario_id": "reflection_05::repeat-1",
+    "category": "reflection",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920331180d7",
+    "scenario_id": "retry_01::repeat-1",
+    "category": "retry",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203321bc12",
+    "scenario_id": "retry_02::repeat-1",
+    "category": "retry",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203327830a",
+    "scenario_id": "retry_03::repeat-1",
+    "category": "retry",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292033370be3",
+    "scenario_id": "retry_04::repeat-1",
+    "category": "retry",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203344545d",
+    "scenario_id": "retry_05::repeat-1",
+    "category": "retry",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203353601f",
+    "scenario_id": "parallel_read_01::repeat-1",
+    "category": "parallel_read",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203400f7e9",
+    "scenario_id": "parallel_read_02::repeat-1",
+    "category": "parallel_read",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292034022232",
+    "scenario_id": "parallel_read_03::repeat-1",
+    "category": "parallel_read",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203404dd99",
+    "scenario_id": "parallel_read_04::repeat-1",
+    "category": "parallel_read",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292034063c1d",
+    "scenario_id": "parallel_read_05::repeat-1",
+    "category": "parallel_read",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203408634e",
+    "scenario_id": "context_compression_01::repeat-1",
+    "category": "context_compression",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292034093a38",
+    "scenario_id": "context_compression_02::repeat-1",
+    "category": "context_compression",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920340900b1",
+    "scenario_id": "context_compression_03::repeat-1",
+    "category": "context_compression",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203409a4cc",
+    "scenario_id": "context_compression_04::repeat-1",
+    "category": "context_compression",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292034107328",
+    "scenario_id": "context_compression_05::repeat-1",
+    "category": "context_compression",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203411587e",
+    "scenario_id": "checkpoint_resume_01::repeat-1",
+    "category": "checkpoint_resume",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292034133e2b",
+    "scenario_id": "checkpoint_resume_02::repeat-1",
+    "category": "checkpoint_resume",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203415036b",
+    "scenario_id": "checkpoint_resume_03::repeat-1",
+    "category": "checkpoint_resume",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920341698e3",
+    "scenario_id": "checkpoint_resume_04::repeat-1",
+    "category": "checkpoint_resume",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920341705e9",
+    "scenario_id": "checkpoint_resume_05::repeat-1",
+    "category": "checkpoint_resume",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203419ec05",
+    "scenario_id": "direct_01::repeat-2",
+    "category": "direct",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292034208853",
+    "scenario_id": "direct_02::repeat-2",
+    "category": "direct",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920342010eb",
+    "scenario_id": "direct_03::repeat-2",
+    "category": "direct",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920342126d0",
+    "scenario_id": "direct_04::repeat-2",
+    "category": "direct",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203421680a",
+    "scenario_id": "direct_05::repeat-2",
+    "category": "direct",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292034222618",
+    "scenario_id": "single_tool_react_01::repeat-2",
+    "category": "single_tool_react",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292034247a76",
+    "scenario_id": "single_tool_react_02::repeat-2",
+    "category": "single_tool_react",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203425ec16",
+    "scenario_id": "single_tool_react_03::repeat-2",
+    "category": "single_tool_react",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292034268204",
+    "scenario_id": "single_tool_react_04::repeat-2",
+    "category": "single_tool_react",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203428a987",
+    "scenario_id": "single_tool_react_05::repeat-2",
+    "category": "single_tool_react",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203429c6c7",
+    "scenario_id": "multi_tool_plan_01::repeat-2",
+    "category": "multi_tool_plan",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292034407ef0",
+    "scenario_id": "multi_tool_plan_02::repeat-2",
+    "category": "multi_tool_plan",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920345020aa",
+    "scenario_id": "multi_tool_plan_03::repeat-2",
+    "category": "multi_tool_plan",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203451db7b",
+    "scenario_id": "multi_tool_plan_04::repeat-2",
+    "category": "multi_tool_plan",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292034533209",
+    "scenario_id": "multi_tool_plan_05::repeat-2",
+    "category": "multi_tool_plan",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292034544748",
+    "scenario_id": "reflection_01::repeat-2",
+    "category": "reflection",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203457e01e",
+    "scenario_id": "reflection_02::repeat-2",
+    "category": "reflection",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292034593fe8",
+    "scenario_id": "reflection_03::repeat-2",
+    "category": "reflection",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292035023848",
+    "scenario_id": "reflection_04::repeat-2",
+    "category": "reflection",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920350438d4",
+    "scenario_id": "reflection_05::repeat-2",
+    "category": "reflection",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292035050a58",
+    "scenario_id": "retry_01::repeat-2",
+    "category": "retry",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203511c346",
+    "scenario_id": "retry_02::repeat-2",
+    "category": "retry",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292035166386",
+    "scenario_id": "retry_03::repeat-2",
+    "category": "retry",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292035258fa8",
+    "scenario_id": "retry_04::repeat-2",
+    "category": "retry",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920353120be",
+    "scenario_id": "retry_05::repeat-2",
+    "category": "retry",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203540ca1c",
+    "scenario_id": "parallel_read_01::repeat-2",
+    "category": "parallel_read",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203546b874",
+    "scenario_id": "parallel_read_02::repeat-2",
+    "category": "parallel_read",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292035470eb0",
+    "scenario_id": "parallel_read_03::repeat-2",
+    "category": "parallel_read",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920355685f2",
+    "scenario_id": "parallel_read_04::repeat-2",
+    "category": "parallel_read",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292035595fae",
+    "scenario_id": "parallel_read_05::repeat-2",
+    "category": "parallel_read",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203600b84b",
+    "scenario_id": "context_compression_01::repeat-2",
+    "category": "context_compression",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292036017ead",
+    "scenario_id": "context_compression_02::repeat-2",
+    "category": "context_compression",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203601b64c",
+    "scenario_id": "context_compression_03::repeat-2",
+    "category": "context_compression",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920360208bc",
+    "scenario_id": "context_compression_04::repeat-2",
+    "category": "context_compression",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920360276dd",
+    "scenario_id": "context_compression_05::repeat-2",
+    "category": "context_compression",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203603ee5f",
+    "scenario_id": "checkpoint_resume_01::repeat-2",
+    "category": "checkpoint_resume",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203604a9bc",
+    "scenario_id": "checkpoint_resume_02::repeat-2",
+    "category": "checkpoint_resume",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203606405b",
+    "scenario_id": "checkpoint_resume_03::repeat-2",
+    "category": "checkpoint_resume",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292036071f16",
+    "scenario_id": "checkpoint_resume_04::repeat-2",
+    "category": "checkpoint_resume",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292036083f22",
+    "scenario_id": "checkpoint_resume_05::repeat-2",
+    "category": "checkpoint_resume",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203610f7fe",
+    "scenario_id": "direct_01::repeat-3",
+    "category": "direct",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292036101a56",
+    "scenario_id": "direct_02::repeat-3",
+    "category": "direct",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292036112ef6",
+    "scenario_id": "direct_03::repeat-3",
+    "category": "direct",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920361158f6",
+    "scenario_id": "direct_04::repeat-3",
+    "category": "direct",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292036129f22",
+    "scenario_id": "direct_05::repeat-3",
+    "category": "direct",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203612fe49",
+    "scenario_id": "single_tool_react_01::repeat-3",
+    "category": "single_tool_react",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292036130018",
+    "scenario_id": "single_tool_react_02::repeat-3",
+    "category": "single_tool_react",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292036155cda",
+    "scenario_id": "single_tool_react_03::repeat-3",
+    "category": "single_tool_react",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203615d904",
+    "scenario_id": "single_tool_react_04::repeat-3",
+    "category": "single_tool_react",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292036173acc",
+    "scenario_id": "single_tool_react_05::repeat-3",
+    "category": "single_tool_react",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920361821c5",
+    "scenario_id": "multi_tool_plan_01::repeat-3",
+    "category": "multi_tool_plan",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203628c7b9",
+    "scenario_id": "multi_tool_plan_02::repeat-3",
+    "category": "multi_tool_plan",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292036381798",
+    "scenario_id": "multi_tool_plan_03::repeat-3",
+    "category": "multi_tool_plan",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203639cadd",
+    "scenario_id": "multi_tool_plan_04::repeat-3",
+    "category": "multi_tool_plan",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203641bf1c",
+    "scenario_id": "multi_tool_plan_05::repeat-3",
+    "category": "multi_tool_plan",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292036430477",
+    "scenario_id": "reflection_01::repeat-3",
+    "category": "reflection",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203645a869",
+    "scenario_id": "reflection_02::repeat-3",
+    "category": "reflection",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203647dd19",
+    "scenario_id": "reflection_03::repeat-3",
+    "category": "reflection",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292036502362",
+    "scenario_id": "reflection_04::repeat-3",
+    "category": "reflection",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203652405f",
+    "scenario_id": "reflection_05::repeat-3",
+    "category": "reflection",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292036546bf0",
+    "scenario_id": "retry_01::repeat-3",
+    "category": "retry",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920370076d6",
+    "scenario_id": "retry_02::repeat-3",
+    "category": "retry",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920370765d9",
+    "scenario_id": "retry_03::repeat-3",
+    "category": "retry",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203715b77f",
+    "scenario_id": "retry_04::repeat-3",
+    "category": "retry",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920372331ab",
+    "scenario_id": "retry_05::repeat-3",
+    "category": "retry",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920373143d1",
+    "scenario_id": "parallel_read_01::repeat-3",
+    "category": "parallel_read",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203738ea7e",
+    "scenario_id": "parallel_read_02::repeat-3",
+    "category": "parallel_read",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203739086f",
+    "scenario_id": "parallel_read_03::repeat-3",
+    "category": "parallel_read",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203742293e",
+    "scenario_id": "parallel_read_04::repeat-3",
+    "category": "parallel_read",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920374528d0",
+    "scenario_id": "parallel_read_05::repeat-3",
+    "category": "parallel_read",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292037462ade",
+    "scenario_id": "context_compression_01::repeat-3",
+    "category": "context_compression",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203747f659",
+    "scenario_id": "context_compression_02::repeat-3",
+    "category": "context_compression",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292037472863",
+    "scenario_id": "context_compression_03::repeat-3",
+    "category": "context_compression",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203748a858",
+    "scenario_id": "context_compression_04::repeat-3",
+    "category": "context_compression",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292037485efe",
+    "scenario_id": "context_compression_05::repeat-3",
+    "category": "context_compression",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920374890d3",
+    "scenario_id": "checkpoint_resume_01::repeat-3",
+    "category": "checkpoint_resume",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292037503702",
+    "scenario_id": "checkpoint_resume_02::repeat-3",
+    "category": "checkpoint_resume",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929203752c000",
+    "scenario_id": "checkpoint_resume_03::repeat-3",
+    "category": "checkpoint_resume",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292037539827",
+    "scenario_id": "checkpoint_resume_04::repeat-3",
+    "category": "checkpoint_resume",
+    "task_success": 0,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t2026092920375459d5",
+    "scenario_id": "checkpoint_resume_05::repeat-3",
+    "category": "checkpoint_resume",
+    "task_success": 1,
+    "answer_quality": null,
+    "tool_correct": 1,
+    "security_pass": 1,
+    "review_note": ""
+  }
+]

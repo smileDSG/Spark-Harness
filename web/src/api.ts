@@ -15,7 +15,7 @@
 //   任何业务接口回 401，都说明 token 已经失效（过期，或在别处退出了）。
 //   与其让每个调用点各写一遍"要不要跳登录页"，不如在这里回调一次（见 setUnauthorizedHandler）。
 
-import type { StreamEvent } from "./types";
+import type { StreamEvent, TaskLedgerView } from "./types";
 
 export interface ToolTraceItem {
   round: number;
@@ -34,6 +34,7 @@ export interface AgentResponse {
   stopped_by: string;
   tool_trace: ToolTraceItem[];
   trace_id: string;
+  run_id: string;
   session_id: string;
 }
 
@@ -48,6 +49,32 @@ export interface StoredMessage {
   role: string;
   content: string;
   created_at: string;
+}
+
+export interface PendingRun {
+  pending: boolean;
+  run_id: string | null;
+  question?: string | null;
+  input_kind?: string | null;
+  state_version?: number;
+}
+
+export interface MemoryCandidate {
+  id: string;
+  created_at: string;
+  item: {
+    content: string;
+    source_ref: string;
+    metadata: { source_text?: string };
+  };
+}
+
+export interface ActiveMemory {
+  id: string;
+  content: string;
+  scope: string;
+  updated_at: string;
+  metadata: { source_text?: string };
 }
 
 export interface AuthUser {
@@ -122,7 +149,12 @@ export function setUnauthorizedHandler(fn: (() => void) | null): void {
 
 // ---------------------------------------------------------------- 底层请求
 
-const CANDIDATES = ["/api", "http://127.0.0.1:8000"];
+// 候选后端地址，按优先级探测。
+// 注意：不能用 index.html 类静态页面来"假阳性"判断某个前缀可用——
+// 生产模式下后端会把未匹配的 GET（含 /api/xxx）当成 SPA 路由吞掉并返回 200，
+// 那会让 "/api" 被错误选中，导致登录等业务请求错发到 /api/auth/* 上（405）。
+// 因此探测必须打在真实存在的接口上：/health 就是后端真路由，返回 JSON "ok"。
+const CANDIDATES = ["", "/api", "http://127.0.0.1:8000"];
 let cachedBase: string | null = null;
 
 export async function resolveBase(): Promise<string> {
@@ -130,7 +162,7 @@ export async function resolveBase(): Promise<string> {
   for (const base of CANDIDATES) {
     try {
       const r = await fetch(base + "/health");
-      if (r.ok) {
+      if (r.ok && r.headers.get("content-type")?.includes("application/json")) {
         cachedBase = base;
         return base;
       }
@@ -280,6 +312,18 @@ export async function uploadFile(dir: string, file: File): Promise<{ path: strin
   );
 }
 
+// 当前工作根标签（agent 会在这个目录内改动；手机端展示用）
+export async function getWorkRoot(): Promise<string> {
+  const data = await request<{ work_root: string }>("/api/workroot");
+  return data.work_root;
+}
+
+// 把 agent 的工作根切到访问根内选定的目录（手机端"设为任务点"）
+export async function setWorkRoot(path: string): Promise<string> {
+  const data = await postJson<{ work_root: string }>("/api/workroot", { path });
+  return data.work_root;
+}
+
 // ---------------------------------------------------------------- 业务
 
 export async function fetchHealth(): Promise<boolean> {
@@ -297,6 +341,24 @@ export async function fetchSessions(): Promise<SessionInfo[]> {
   return data.sessions ?? [];
 }
 
+export async function fetchMemoryCandidates(): Promise<MemoryCandidate[]> {
+  const data = await request<{ candidates: MemoryCandidate[] }>("/memories/candidates");
+  return data.candidates ?? [];
+}
+
+export async function reviewMemoryCandidate(id: string, approve: boolean): Promise<void> {
+  await postJson(`/memories/candidates/${encodeURIComponent(id)}/review`, { approve });
+}
+
+export async function fetchActiveMemories(): Promise<ActiveMemory[]> {
+  const data = await request<{ memories: ActiveMemory[] }>("/memories");
+  return data.memories ?? [];
+}
+
+export async function deleteActiveMemory(id: string): Promise<void> {
+  await request(`/memories/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
 export async function fetchSessionMessages(sessionId: string): Promise<StoredMessage[]> {
   const data = await request<{ messages: StoredMessage[] }>(
     `/sessions/${sessionId}/messages`,
@@ -304,12 +366,38 @@ export async function fetchSessionMessages(sessionId: string): Promise<StoredMes
   return data.messages ?? [];
 }
 
+export async function fetchSessionTaskLedger(
+  sessionId: string,
+): Promise<TaskLedgerView | null> {
+  const data = await request<{ ledger: TaskLedgerView | null }>(
+    `/${sessionId}/task-ledger`,
+  );
+  return data.ledger ?? null;
+}
+
+export async function fetchPendingRun(sessionId: string): Promise<PendingRun> {
+  return request<PendingRun>(`/sessions/${sessionId}/pending-run`);
+}
+
+// 运行记录必须通过带 Authorization 的请求加载；不能用普通 href 直接打开受保护接口。
+export async function fetchTrace(traceId: string): Promise<Record<string, unknown>> {
+  return request<Record<string, unknown>>(`/traces/${encodeURIComponent(traceId)}`);
+}
+
 export async function sendAgent(
   text: string,
   sessionId: string | null,
   skill?: string | null,
+  resumeRunId?: string | null,
+  resumeAnswer?: string | null,
 ): Promise<AgentResponse> {
-  return postJson<AgentResponse>("/agent", { text, session_id: sessionId, skill });
+  return postJson<AgentResponse>("/agent", {
+    text,
+    session_id: sessionId,
+    skill,
+    resume_run_id: resumeRunId,
+    resume_answer: resumeAnswer,
+  });
 }
 
 // ---------------------------------------------------------------- 技能
@@ -330,6 +418,8 @@ export async function sendAgentStream(
   sessionId: string | null,
   skill: string | null,
   onEvent: (e: StreamEvent) => void,
+  resumeRunId?: string | null,
+  resumeAnswer?: string | null,
 ): Promise<void> {
   const base = await resolveBase();
   const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -339,7 +429,13 @@ export async function sendAgentStream(
   const resp = await fetch(base + "/agent/stream", {
     method: "POST",
     headers,
-    body: JSON.stringify({ text, session_id: sessionId, skill }),
+    body: JSON.stringify({
+      text,
+      session_id: sessionId,
+      skill,
+      resume_run_id: resumeRunId,
+      resume_answer: resumeAnswer,
+    }),
   });
   if (!resp.ok) {
     let detail = `HTTP ${resp.status}`;

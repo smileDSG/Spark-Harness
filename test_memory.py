@@ -122,6 +122,16 @@ def test_history_block():
     check("超字符预算时丢最早、留最近", block3 == [{"role": "user", "content": "新问题"}],
           f"got {block3}")
 
+    oversized_latest = [{"role": "user", "content": "最新目标：" + "关键内容" * 200}]
+    block5 = agent_loop._history_block(oversized_latest, rounds=5, char_budget=40)
+    check("最新单条超预算时保留截断消息",
+          len(block5) == 1
+          and block5[0]["role"] == "user"
+          and len(block5[0]["content"]) <= 40
+          and block5[0]["content"].startswith("最新目标")
+          and "截断" in block5[0]["content"],
+          f"got {block5}")
+
     # 垃圾数据：空内容跳过、system/tool 角色跳过（不回放、也不规整成 user）
     dirty = [
         {"role": "user", "content": "  "},

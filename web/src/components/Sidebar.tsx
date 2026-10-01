@@ -5,6 +5,8 @@ interface Props {
   currentId: string | null;
   onPick: (id: string) => void;
   onNew: () => void;
+  onMemories: () => void;
+  memoriesOpen: boolean;
   online: boolean;
   user: AuthUser;
   onLogout: () => void;
@@ -23,6 +25,8 @@ export default function Sidebar({
   currentId,
   onPick,
   onNew,
+  onMemories,
+  memoriesOpen,
   online,
   user,
   onLogout,
@@ -44,6 +48,10 @@ export default function Sidebar({
 
       <button className="files-link" onClick={() => (window.location.hash = "#/mobile")}>
         文件
+      </button>
+
+      <button className={"files-link" + (memoriesOpen ? " active" : "")} onClick={onMemories}>
+        记忆审核
       </button>
 
       <div className="session-list">

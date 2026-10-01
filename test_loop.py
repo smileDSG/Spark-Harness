@@ -68,6 +68,35 @@ def test_mode_routing():
         config.LOOP_MODE = old
 
 
+def test_structured_mode_decision():
+    print("\nA1b. 结构化模式决策")
+    old = config.LOOP_MODE
+    config.LOOP_MODE = "auto"
+    try:
+        direct = agent_loop._choose_mode_decision("你好")
+        check("direct 决策可序列化", direct.to_dict()["mode"], "direct")
+        check("direct 不需要工具", direct.needs_tools, False)
+
+        react = agent_loop._choose_mode_decision("读一下计划.md")
+        check("react 决策保留", react.mode, "react")
+        check("react 记录工具意图", react.needs_tools, True)
+
+        plan = agent_loop._choose_mode_decision("对比一下 A 和 B 两份笔记")
+        check("plan 决策保留", plan.mode, "plan")
+        check("plan 记录复杂度", plan.complexity, "high")
+    finally:
+        config.LOOP_MODE = old
+
+    old = config.LOOP_MODE
+    config.LOOP_MODE = "plan"
+    try:
+        forced = agent_loop._choose_mode_decision("你好")
+        check("强制模式覆盖自动判断", forced.mode, "plan")
+        check("强制模式有标记", forced.forced, True)
+    finally:
+        config.LOOP_MODE = old
+
+
 def test_score_breakdown():
     """把打分公式拆开验算，确认权重真的是"重活词 > 其他"。"""
     print("\nA2. 打分公式验算（阈值 4）")
@@ -126,6 +155,172 @@ def test_uncertainty():
     check("模型调用失败 → 升级", agent_loop._looks_uncertain("[回答失败] 连不上"), True)
 
 
+def test_tool_action_observation():
+    """工具调用先转成动作，再把执行文本归一化成观察结果。"""
+    print("\nA5b. ToolAction / ToolObservation")
+    call = {
+        "id": "call-1",
+        "function": {
+            "name": "read_file",
+            "arguments": '{"path": "计划.md"}',
+        },
+    }
+    action = agent_loop._tool_action_from_call(call, step_id=2)
+    check("模型 tool_call 转成 ToolAction",
+          (action.id, action.name, action.args, action.step_id),
+          ("call-1", "read_file", {"path": "计划.md"}, 2))
+
+    observation = agent_loop._observation_from_result(action, "文件内容", seconds=0.25)
+    check("普通工具文本归一化为成功 Observation", observation.ok, True)
+    check("Observation 保留动作关联和耗时",
+          (observation.action_id, observation.tool, observation.duration_seconds),
+          ("call-1", "read_file", 0.25))
+    check("Observation content 保持旧消息内容", observation.content, "文件内容")
+
+    replies = iter([
+        {
+            "text": "",
+            "tool_calls": [{
+                "id": "call-drive-1",
+                "function": {"name": "read_file", "arguments": '{"path": "计划.md"}'},
+            }],
+            "tokens": 3,
+            "seconds": 0.1,
+        },
+        {"text": "读取完成", "tool_calls": [], "tokens": 2, "seconds": 0.1},
+    ])
+    old_chat = agent_loop.model_client.chat
+    old_run_tool = agent_loop.tools.run_tool
+    agent_loop.model_client.chat = lambda *args, **kwargs: next(replies)
+    agent_loop.tools.run_tool = lambda name, args: "文件正文"
+    try:
+        trace = []
+        out = agent_loop._drive(
+            [{"role": "user", "content": "读取计划.md"}],
+            agent_loop.Budget(), trace, max_rounds=2, verbose=False,
+        )
+    finally:
+        agent_loop.model_client.chat = old_chat
+        agent_loop.tools.run_tool = old_run_tool
+    tool_event = next(item for item in trace if item.get("action") == "tool")
+    check("_drive 仍完成原工具流程", out["text"], "读取完成")
+    check("工具 trace 增加结构化观察字段",
+          (tool_event.get("action_id"), tool_event.get("ok"),
+           tool_event.get("error_kind"), tool_event.get("retryable"),
+           tool_event.get("truncated")),
+          ("call-drive-1", True, None, False, False))
+
+    bad_replies = iter([
+        {
+            "text": "",
+            "tool_calls": [{
+                "id": "call-bad-json",
+                "function": {"name": "read_file", "arguments": "{bad json"},
+            }],
+            "tokens": 3,
+            "seconds": 0.1,
+        },
+        {"text": "参数有误", "tool_calls": [], "tokens": 2, "seconds": 0.1},
+    ])
+    tool_calls = []
+    old_chat = agent_loop.model_client.chat
+    old_run_tool = agent_loop.tools.run_tool
+    agent_loop.model_client.chat = lambda *args, **kwargs: next(bad_replies)
+    agent_loop.tools.run_tool = lambda name, args: tool_calls.append((name, args)) or "不应执行"
+    try:
+        trace = []
+        agent_loop._drive(
+            [{"role": "user", "content": "读取计划.md"}],
+            agent_loop.Budget(), trace, max_rounds=2, verbose=False,
+        )
+    finally:
+        agent_loop.model_client.chat = old_chat
+        agent_loop.tools.run_tool = old_run_tool
+    bad_event = next(item for item in trace if item.get("action") == "tool")
+    check("非法 JSON 不执行工具", tool_calls, [])
+    check("非法 JSON 形成结构化错误",
+          (bad_event.get("ok"), bad_event.get("error_kind"), bad_event.get("retryable")),
+          (False, "invalid_arguments", False))
+
+    non_object_replies = iter([
+        {
+            "text": "",
+            "tool_calls": [{
+                "id": "call-list-args",
+                "function": {"name": "read_file", "arguments": "[]"},
+            }],
+            "tokens": 3,
+            "seconds": 0.1,
+        },
+        {"text": "参数类型有误", "tool_calls": [], "tokens": 2, "seconds": 0.1},
+    ])
+    old_chat = agent_loop.model_client.chat
+    old_run_tool = agent_loop.tools.run_tool
+    agent_loop.model_client.chat = lambda *args, **kwargs: next(non_object_replies)
+    agent_loop.tools.run_tool = lambda name, args: "不应执行"
+    try:
+        trace = []
+        agent_loop._drive(
+            [{"role": "user", "content": "读取计划.md"}],
+            agent_loop.Budget(), trace, max_rounds=2, verbose=False,
+        )
+    finally:
+        agent_loop.model_client.chat = old_chat
+        agent_loop.tools.run_tool = old_run_tool
+    non_object_event = next(item for item in trace if item.get("action") == "tool")
+    check("合法但非对象的 JSON 也归类为参数错误",
+          (non_object_event.get("ok"), non_object_event.get("error_kind")),
+          (False, "invalid_arguments"))
+
+    missing = agent_loop._observation_from_result(
+        action, "[工具执行失败] 文件不存在：计划.md")
+    check("确定性工具失败有稳定分类",
+          (missing.ok, missing.error_kind, missing.retryable),
+          (False, "not_found", False))
+
+    locked = agent_loop._observation_from_result(
+        action, "[工具执行失败] 写不进去：计划.md 被系统锁住了")
+    check("临时文件锁错误允许重试",
+          (locked.ok, locked.error_kind, locked.retryable),
+          (False, "file_locked", True))
+
+    long_messages = []
+    long_replies = iter([
+        {
+            "text": "",
+            "tool_calls": [{
+                "id": "call-long",
+                "function": {"name": "read_file", "arguments": '{"path": "长文.md"}'},
+            }],
+            "tokens": 3,
+            "seconds": 0.1,
+        },
+        {"text": "已总结", "tool_calls": [], "tokens": 2, "seconds": 0.1},
+    ])
+    def long_chat(messages, **kwargs):
+        long_messages.append([dict(item) for item in messages])
+        return next(long_replies)
+
+    old_chat = agent_loop.model_client.chat
+    old_run_tool = agent_loop.tools.run_tool
+    agent_loop.model_client.chat = long_chat
+    agent_loop.tools.run_tool = lambda name, args: "长" * (agent_loop.MAX_RESULT_CHARS + 100)
+    try:
+        trace = []
+        agent_loop._drive(
+            [{"role": "user", "content": "读取长文.md"}],
+            agent_loop.Budget(), trace, max_rounds=2, verbose=False,
+        )
+    finally:
+        agent_loop.model_client.chat = old_chat
+        agent_loop.tools.run_tool = old_run_tool
+    long_event = next(item for item in trace if item.get("action") == "tool")
+    tool_message = next(item for item in long_messages[1] if item.get("role") == "tool")
+    check("长工具结果在 trace 标记 truncated", long_event.get("truncated"), True)
+    check("长工具结果仍按旧规则裁剪后回填模型",
+          tool_message["content"].endswith("…（结果过长已截断）"), True)
+
+
 def test_budget():
     """双预算闸门：时间和 token 都得能拦住。"""
     print("\nA6. 预算闸门")
@@ -152,6 +347,19 @@ def test_carried_context():
     check("第 1 步的长结果被压扁（< 500 字）", len(ctx) < 500, True)
     check("pending 的第 3 步不带", "查C：" in ctx, False)
 
+    structured_steps = [
+        agent_loop.PlanStep(
+            id=1, goal="读取 A", status="done", summary="A 的摘要",
+            facts=["负责人是小林"], evidence=["A.md:12"], unresolved=["日期待确认"],
+        ),
+        agent_loop.PlanStep(id=2, goal="读取 B", status="pending"),
+    ]
+    structured_ctx = agent_loop._carried_context(structured_steps, before_id=2)
+    check("结构化 carry 包含 summary", "A 的摘要" in structured_ctx, True)
+    check("结构化 carry 保留 facts/evidence",
+          "负责人是小林" in structured_ctx and "A.md:12" in structured_ctx, True)
+    check("结构化 carry 保留 unresolved", "日期待确认" in structured_ctx, True)
+
 
 def test_step_dataclass():
     print("\nA8. 步骤数据结构")
@@ -161,6 +369,14 @@ def test_step_dataclass():
     check("to_dict 能整体序列化（要塞进 trace）",
           s.to_dict(), {"id": 1, "goal": "查A", "status": "failed", "result": "",
                         "reflection": "", "tool_calls": 0})
+
+    s.result = "读取失败"
+    s.reflection = "路径不存在"
+    structured = s.to_plan_step()
+    check("Step 可转换为 PlanStep", structured.status, "failed")
+    check("失败结果进入结构化 errors", structured.errors, ["读取失败"])
+    restored = agent_loop.Step.from_plan_step(structured)
+    check("PlanStep 可恢复旧 Step", restored.to_dict(), s.to_dict())
 
 
 def _long(text):
@@ -227,8 +443,123 @@ def test_decide_layer2():
     st.last_reflection = {"enough": False, "reason": "还缺", "missing": "缺周报"}
     check("收尾反思说不够 → REPLAN", A.decide_action(st, A.Budget())[0], A.A_REPLAN)
 
+    st.last_reflection = A.ReflectionVerdict(
+        enough=False, reason="缺口不值得继续", missing=["可选补充"],
+        next_action="finish", confidence="high",
+    )
+    check("显式 next_action=finish 优先于 enough=false",
+          A.decide_action(st, A.Budget())[0], A.A_FINISH)
+
+    st.last_reflection = A.ReflectionVerdict(
+        enough=False, reason="没有具体缺口", missing=[], next_action="replan",
+    )
+    check("replan 缺少明确 missing/trigger 时被闸门拒绝",
+          A.decide_action(st, A.Budget())[0], A.A_FINISH)
+
     st.replan_count = config.MAX_REPLANS
     check("已经重规划到上限 → FINISH 止损", A.decide_action(st, A.Budget())[0], A.A_FINISH)
+
+
+def test_reflection_verdict_parsing():
+    print("\nA10b. ReflectionVerdict 兼容解析")
+    verdict = agent_loop._reflection_verdict_from_data({
+        "enough": False, "reason": "还缺资料", "missing": "缺周报文件",
+    })
+    check("旧 missing 字符串升级为列表", verdict.missing, ["缺周报文件"])
+    check("旧 enough=false 推导为 replan", verdict.next_action, "replan")
+    check("旧缺口推导为 missing_evidence", verdict.trigger, "missing_evidence")
+
+    modern = agent_loop._reflection_verdict_from_data({
+        "enough": False, "reason": "用户要求到此为止", "missing": ["可选补充"],
+        "next_action": "finish", "confidence": "high",
+    })
+    check("新格式保留显式 next_action", modern.next_action, "finish")
+    check("新格式 missing 列表保持列表", modern.missing, ["可选补充"])
+    check("新格式保留 confidence", modern.confidence, "high")
+
+
+def test_reflect_stores_structured_verdict():
+    print("\nA10c. REFLECT 实际接入结构化 verdict")
+    A = agent_loop
+    state = A.AgentState(
+        goal="整理周报", mode="plan",
+        plan=[A.Step(1, "读取资料", status="done", result=_long("资料已读取"))],
+    )
+    state.reflection_scope = "final"
+    old_chat = A.model_client.chat
+
+    def fake_chat(messages, tools=None, model_name=None, on_delta=None):
+        return {
+            "text": '{"enough": false, "reason": "缺证据", '
+                    '"missing": ["周报文件"], "next_action": "replan", '
+                    '"trigger": "missing_evidence", "confidence": "high"}',
+            "tool_calls": [], "tokens": 4, "seconds": 0.1,
+        }
+
+    A.model_client.chat = fake_chat
+    try:
+        verdict = A._reflect(state, A.Budget(), [], verbose=False)
+    finally:
+        A.model_client.chat = old_chat
+
+    check("_reflect 返回 ReflectionVerdict", isinstance(verdict, A.ReflectionVerdict), True)
+    check("state 保存结构化 verdict", isinstance(state.last_reflection, A.ReflectionVerdict), True)
+    check("结构化缺口未被压回字符串", verdict.missing, ["周报文件"])
+    check("结构化下一动作保留", verdict.next_action, "replan")
+
+
+def test_replan_filters_completed_duplicates():
+    print("\nA10d. 受限 Replan 去重")
+    A = agent_loop
+    state = A.AgentState(
+        goal="整理周报", mode="plan",
+        plan=[A.Step(1, "读取 A 笔记", status="done", result=_long("A 已读取"))],
+    )
+    state.last_reflection = A.ReflectionVerdict(
+        enough=False, reason="缺周报", missing=["周报文件"],
+        next_action="replan", trigger="missing_evidence",
+    )
+    old_chat = A.model_client.chat
+
+    def fake_chat(messages, tools=None, model_name=None, on_delta=None):
+        return {
+            "text": '{"steps": [" 读取 A 笔记 " , "生成周报文件"]}',
+            "tool_calls": [], "tokens": 4, "seconds": 0.1,
+        }
+
+    A.model_client.chat = fake_chat
+    try:
+        changed = A._replan(state, A.Budget(), [], verbose=False)
+    finally:
+        A.model_client.chat = old_chat
+
+    check("Replan 有新步骤时成功", changed, True)
+    check("已完成的重复步骤不再加入",
+          [step.goal for step in state.plan], ["读取 A 笔记", "生成周报文件"])
+    check("真正新增步骤才计入 replan", state.replan_count, 1)
+
+    duplicate_only = A.AgentState(
+        goal="整理周报", mode="plan",
+        plan=[A.Step(1, "读取 A 笔记", status="done", result=_long("A 已读取"))],
+    )
+    duplicate_only.last_reflection = A.ReflectionVerdict(
+        enough=False, reason="再读一次", missing=["周报文件"],
+        next_action="replan", trigger="missing_evidence",
+    )
+
+    def duplicate_chat(messages, tools=None, model_name=None, on_delta=None):
+        return {
+            "text": '{"steps": ["读取 A 笔记"]}',
+            "tool_calls": [], "tokens": 4, "seconds": 0.1,
+        }
+
+    A.model_client.chat = duplicate_chat
+    try:
+        changed = A._replan(duplicate_only, A.Budget(), [], verbose=False)
+    finally:
+        A.model_client.chat = old_chat
+    check("只有重复步骤时 Replan 返回失败", changed, False)
+    check("只有重复步骤时不增加 replan_count", duplicate_only.replan_count, 0)
 
 
 def test_decide_layer3():
@@ -337,6 +668,11 @@ def test_state_machine_with_fake_model():
         check("反思说不够 → 插入了 REPLAN", A.A_REPLAN in seq, True)
         check("重规划次数记为 1", out["replans"], 1)
         check("最终还是收敛到 FINISH", seq[-1], A.A_FINISH)
+        check("公开 reflections 保持普通字典",
+              isinstance(out["reflections"][0], dict), True)
+        check("公开返回新增结构化 plan_steps",
+              all("summary" in step and "plan_version" in step for step in out["plan_steps"]), True)
+        check("重规划新增步骤版本递增", out["plan_steps"][-1]["plan_version"], 2)
 
         # ---- 场景 4：反思输出解析失败 → 落到第 3 层让模型兜底 ----
         fake = FakeModel([
@@ -416,11 +752,15 @@ def main():
     test_json_parsing()
     test_steps_from_json()
     test_uncertainty()
+    test_tool_action_observation()
     test_budget()
     test_carried_context()
     test_step_dataclass()
     test_decide_layer1()
     test_decide_layer2()
+    test_reflection_verdict_parsing()
+    test_reflect_stores_structured_verdict()
+    test_replan_filters_completed_duplicates()
     test_decide_layer3()
     test_ask_user()
     test_state_machine_with_fake_model()

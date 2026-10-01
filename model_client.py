@@ -90,6 +90,9 @@ def _post_stream(body, on_delta):
       - 服务不支持 stream（4xx）→ 退化成非流式重发一次，功能不丢
       - 收到一半断流 → 已拿到的部分照常用（有一半也比全没有强）
     """
+    stream_started = time.perf_counter()
+    first_token_at = None
+
     try:
         resp = requests.post(
             config.MODEL_URL + "/chat/completions",
@@ -106,7 +109,11 @@ def _post_stream(body, on_delta):
     collector = StreamCollector()
 
     try:
-        for line in resp.iter_lines(decode_unicode=True):
+        # llama.cpp 的 SSE 响应是 UTF-8，但 Content-Type 可能没有 charset。
+        # requests 此时会按 ISO-8859-1 自动解码，中文正文和工具参数都会变成
+        # mojibake（例如“计划.md”变成“è®¡å...”）。始终先取原始 bytes，
+        # 再在协议边界显式按 UTF-8 解码。
+        for line in resp.iter_lines(decode_unicode=False):
             if isinstance(line, bytes):
                 line = line.decode("utf-8", errors="replace")
             line = (line or "").strip()
@@ -130,6 +137,8 @@ def _post_stream(body, on_delta):
 
             text = delta.get("content")
             if text:
+                if first_token_at is None:
+                    first_token_at = time.perf_counter()
                 if on_delta:
                     try:
                         on_delta(text)
@@ -143,6 +152,10 @@ def _post_stream(body, on_delta):
             ))
             for frag in delta.get("tool_calls") or []:
                 fn = frag.get("function") or {}
+                if first_token_at is None and (
+                    frag.get("id") or fn.get("name") or fn.get("arguments")
+                ):
+                    first_token_at = time.perf_counter()
                 collector.feed(StreamChunk(
                     tool_call_index=frag.get("index", 0),
                     tool_call_id=frag.get("id") or "",
@@ -158,7 +171,14 @@ def _post_stream(body, on_delta):
 
     result = collector.build()
     message = {"content": result["content"], "tool_calls": result["tool_calls"]}
-    return {"choices": [{"message": message}], "usage": result["usage"]}
+    return {
+        "choices": [{"message": message}],
+        "usage": result["usage"],
+        "_ttft_seconds": (
+            round(max(0.0, first_token_at - stream_started), 6)
+            if first_token_at is not None else None
+        ),
+    }
 
 
 # ---------- 块3：解包 + 块4：对外统一入口 ----------
@@ -175,9 +195,11 @@ def chat(messages, tools=None, model_name=None, on_delta=None):
     两种模式的返回结构完全一致，调用方无感知。
 
     返回统一结构：
-        {"text": "...", "tool_calls": [...], "tokens": 128, "seconds": 1.3}
+        {"text": "...", "tool_calls": [...], "tokens": 128,
+         "prompt_tokens": 96, "completion_tokens": 32,
+         "seconds": 1.3, "ttft_seconds": 0.4}
     """
-    started = time.time()
+    started = time.perf_counter()
     body = _build_body(messages, model_name or config.MODEL_NAME, tools=tools)
     if on_delta is not None:
         body["stream"] = True
@@ -200,7 +222,12 @@ def chat(messages, tools=None, model_name=None, on_delta=None):
         "text": answer,
         "tool_calls": message.get("tool_calls") or [],  # 原样交出去，组件③负责处理
         "tokens": usage.get("total_tokens"),
-        "seconds": round(time.time() - started, 2),
+        # 透出 provider usage，供 tokenizer 估算校准；缺失时保持 None，兼容旧服务。
+        "prompt_tokens": usage.get("prompt_tokens"),
+        "completion_tokens": usage.get("completion_tokens"),
+        "total_tokens": usage.get("total_tokens"),
+        "seconds": round(time.perf_counter() - started, 2),
+        "ttft_seconds": raw.get("_ttft_seconds"),
     }
 
 

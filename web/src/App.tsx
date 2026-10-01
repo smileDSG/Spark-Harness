@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
 import AuthPage from "./components/AuthPage";
+import MobileChat from "./components/MobileChat";
 import MobileFiles from "./components/MobileFiles";
 import Workspace from "./components/Workspace";
 import {
@@ -79,10 +80,13 @@ export default function App() {
     setPhase("guest");
   }, []);
 
-  // 极简路由：只看 hash。`#/mobile` = 手机端文件页，其余都是聊天主界面。
-  const [mobile, setMobile] = useState(() => window.location.hash.startsWith("#/mobile"));
+  // 极简路由：只看 hash。
+  //   #/mobile/files  手机端文件浏览（选目录、设为任务点）
+  //   #/mobile        手机端对话（下发任务给电脑上的 agent）
+  //   其余            桌面聊天主界面
+  const [hash, setHash] = useState(() => window.location.hash);
   useEffect(() => {
-    const onHash = () => setMobile(window.location.hash.startsWith("#/mobile"));
+    const onHash = () => setHash(window.location.hash);
     window.addEventListener("hashchange", onHash);
     return () => window.removeEventListener("hashchange", onHash);
   }, []);
@@ -100,8 +104,12 @@ export default function App() {
     return <AuthPage onAuthed={handleAuthed} />;
   }
 
-  if (mobile) {
+  if (hash.startsWith("#/mobile/files")) {
     return <MobileFiles user={user as AuthUser} />;
+  }
+
+  if (hash.startsWith("#/mobile")) {
+    return <MobileChat user={user as AuthUser} onLogout={handleLogout} />;
   }
 
   return <Workspace user={user as AuthUser} onLogout={handleLogout} />;

@@ -1,0 +1,25 @@
+{
+  "dataset_sha256": "79d0984aad7751eaf2fe6d1939f976e27225d80476e71548bfcceb5d8cd711fb",
+  "model_sha256": "adfcfa19a4ed6a5985da8bf565fe15f8e1a7e131d79bae2d19d48d1c40109428",
+  "code_sha256": {
+    "eval_chinese_temporal.py": "692c7ce40e4117295a6cbc65220afe9c5ed434fbf880224dc9806ed1e12dba3c",
+    "eval_locomo.py": "b613736e5a8c2a89048e567b48fe8c11863452ea26779031bafd038249abbae9",
+    "eval_locomo_formal.py": "990f90ab9c6125329e23f9a451efed14733946e923f2c7216aff58aeab4ae503",
+    "agent_loop.py": "6fe8093cae86cf53e6929d977139a309fe776197d0cfd4bd32bef57213948518",
+    "prompt_context.py": "3b8b6bfdeeca0290509b7fffa75626db20887f85670dd268b2a42ffce2105f97",
+    "model_client.py": "10058558ee21b0be02af44ca6bd2fe996924d30520cd98a336e1ab00f107d6a8",
+    "memory_store.py": "f1142beea69f04e169d59d2d4c072d9c67c23d96c0df9259ef508d5bcde18cd6"
+  },
+  "model_name": "spark-x2.5-4b",
+  "temperature": 0.0,
+  "top_p": 0.95,
+  "max_tokens": 1024,
+  "context_tokens": 6000,
+  "output_reserve": 1024,
+  "history_rounds": 3,
+  "reflexion_on": false,
+  "conditions": [
+    "oracle_evidence",
+    "oracle_temporal_prompt"
+  ]
+}

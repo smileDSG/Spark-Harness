@@ -72,3 +72,40 @@ def short_error(exc, limit=200):
     text = f"{type(exc).__name__}: {exc}"
     text = " ".join(text.split())
     return text if len(text) <= limit else text[:limit] + "…"
+
+
+# ---------- M00：结构化错误（新模块统一用这个，旧类型保持不动） ----------
+#
+# 约定（见 docs/plans/2026-09-18-harness-modular-blueprint.md M00）：
+#   错误至少包含 code / message / retryable / evidence 四要素，可 JSON 序列化，
+#   方便 trace 记录、SSE 回推、UI 判断"能不能重试"。
+
+
+class HarnessError(Exception):
+    """带结构化信息的能力错误：不仅有人能读的话，还有机器能判的字段。
+
+    字段：
+      code      稳定错误码（如 'tool.boundary'），前端/断言用它判断，不匹配界面文案；
+      message   给人看的说明（可含多语言/换行）；
+      retryable 是否值得原样重试（False 表示重试大概率还是同样失败）；
+      evidence  定位证据（路径、行号、预览等），可空列表；
+    """
+
+    def __init__(self, code, message="", retryable=False, evidence=None):
+        super().__init__(message or code)
+        self.code = str(code)
+        self.message = message or self.code
+        self.retryable = bool(retryable)
+        self.evidence = list(evidence or [])
+
+    def to_dict(self):
+        return {
+            "code": self.code,
+            "message": self.message,
+            "retryable": self.retryable,
+            "evidence": list(self.evidence),
+        }
+
+    def to_json(self):
+        import json
+        return json.dumps(self.to_dict(), ensure_ascii=False, sort_keys=True)

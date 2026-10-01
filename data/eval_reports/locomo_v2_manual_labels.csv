@@ -1,0 +1,19 @@
+blind_id,grade,error_type,reason
+c84486a9ad89,partial,missing_fact,passion is correct but job loss is omitted
+6b7a46a0e507,partial,unsupported_precision,correct April month but exact start day and video claim unsupported
+337790992875,partial,unsupported_precision,correct January month but exact job-loss day unsupported
+d9b0669bf570,wrong,temporal,uses message date and contradicts last Saturday
+0d5c99eeadb2,partial,missing_fact,only pottery included and painting source is image-only
+4433caf39303,wrong,temporal,job loss was yesterday relative to January 20
+c7b519f86a3e,wrong,temporal,support group visit was yesterday relative to May 8
+edb20776c021,wrong,temporal,pottery signup was yesterday relative to July 3
+bf6b61acb06e,partial,relative_time_only,next month is not resolved to February 2023
+9f8df9d60414,partial,relative_time_only,this month is not resolved to July 2023
+b25bb6401568,wrong,unsupported_abstention,previous week is inferable from July 6
+e14a1dc17838,partial,missing_year,May 27 given without 2023
+8a7657b2ee50,partial,missing_year,January 29 given without 2023
+71c89b222da8,wrong,temporal,uses January 29 message date instead of yesterday
+f557b86eee64,wrong,temporal,claims 2023 message date for 2022 painting and source is image-only
+50c071f65bc2,wrong,wrong_answer,misses shared job loss and business creation
+3c45045708fe,correct,,matches 16 March 2023
+591e442ab621,partial,missing_fact,running included but pottery omitted

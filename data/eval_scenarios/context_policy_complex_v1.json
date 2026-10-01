@@ -1,0 +1,80 @@
+[
+  {
+    "id": "long_code_json",
+    "title": "长代码与 JSON",
+    "question": "配置校验失败时，应该使用哪个超时值和回退开关？只回答两个值。",
+    "expected": ["timeout_seconds=45", "fallback=true"],
+    "history_fact": "发布配置 alpha-17 的最终值是 timeout_seconds=45，fallback=true。",
+    "history_noise": "代码审查记录包含函数签名、JSON 字段、接口兼容和日志上下文。",
+    "history_repetitions": 150,
+    "tool_results": [
+      {"ok": true, "text": "读取 config.py：发现大量 Python 配置和 JSON schema。"},
+      {"ok": true, "text": "读取测试日志：长输出已成功生成，没有新的配置结论。"}
+    ],
+    "summary": "用户目标：完成配置校验。已确认发布配置 alpha-17 的最终值是 timeout_seconds=45，fallback=true。",
+    "control_events": []
+  },
+  {
+    "id": "retry_failure",
+    "title": "工具失败与重试",
+    "question": "读取任务状态时，最后一次重试是否成功？返回状态和证据。",
+    "expected": ["retry succeeded", "evidence=task-17.json:42"],
+    "history_fact": "第一次读取因文件锁失败，第二次重试成功，最终证据是 evidence=task-17.json:42。",
+    "history_noise": "重试预算、退避时间、错误码、参数校验和连接日志。",
+    "history_repetitions": 110,
+    "tool_results": [
+      {"ok": false, "text": "[工具执行失败] 文件被系统锁住了 error_kind=file_locked retryable=true"},
+      {"ok": true, "text": "retry succeeded；证据：evidence=task-17.json:42"},
+      {"ok": true, "text": "成功结果的重复摘要，没有新增状态。"}
+    ],
+    "summary": "已经发生一次临时失败；重试后得到成功结果和文件行号证据。",
+    "control_events": ["retry=1"]
+  },
+  {
+    "id": "plan_replan",
+    "title": "Plan 多步与 Replan",
+    "question": "计划任务最后采用了哪条替代路径？列出路径和完成标准。",
+    "expected": ["alternative=scan-index", "acceptance=all files checked"],
+    "history_fact": "步骤一读取目录失败，反思发现缺少索引，Replan 后采用 alternative=scan-index，完成标准是 acceptance=all files checked。",
+    "history_noise": "计划步骤、反思理由、工具参数、预算快照和无关成功输出。",
+    "history_repetitions": 130,
+    "tool_results": [
+      {"ok": false, "text": "步骤一失败：目录索引不存在，trigger=missing_evidence。"},
+      {"ok": true, "text": "Replan：alternative=scan-index；acceptance=all files checked。"},
+      {"ok": true, "text": "完成了普通扫描，但没有改变替代路径结论。"}
+    ],
+    "summary": "已完成一次 Replan；当前有效路径是 alternative=scan-index，完成标准为 acceptance=all files checked。",
+    "control_events": ["replan=1"]
+  },
+  {
+    "id": "checkpoint_pause",
+    "title": "Checkpoint 恢复与暂停",
+    "question": "恢复后是否重复执行了写操作？当前状态是什么？",
+    "expected": ["write_count=1", "status=paused_confirmation"],
+    "history_fact": "写操作 operation=op-88 只登记一次，write_count=1；恢复时复用 checkpoint，当前状态是 status=paused_confirmation。",
+    "history_noise": "租约、版本号、状态快照、恢复日志和前端刷新记录。",
+    "history_repetitions": 120,
+    "tool_results": [
+      {"ok": true, "text": "checkpoint replay：operation=op-88 已有结果，不调用 Adapter。"},
+      {"ok": false, "text": "unknown operation result；需要用户确认外部副作用。"},
+      {"ok": true, "text": "恢复租约已更新，但没有重复写入。"}
+    ],
+    "summary": "恢复路径不会盲目重做未知副作用；写操作只执行一次，等待用户确认。",
+    "control_events": ["checkpoint_replay=1", "pause=1"]
+  },
+  {
+    "id": "cross_turn_summary",
+    "title": "跨轮摘要召回",
+    "question": "跨轮任务里用户确认的技术选型是什么？只回答选型。",
+    "expected": ["storage=SQLite-CAS", "summary_version=3"],
+    "history_fact": "用户在第 1 轮确认 storage=SQLite-CAS；第 3 轮滚动摘要已更新为 summary_version=3。",
+    "history_noise": "会话消息、接口字段、并发写入、历史轮次和无关测试输出。",
+    "history_repetitions": 140,
+    "tool_results": [
+      {"ok": true, "text": "保存摘要成功，covered_message_id=42。"},
+      {"ok": true, "text": "CAS 冲突被拒绝，旧版本没有覆盖新摘要。"}
+    ],
+    "summary": "稳定摘要 summary_version=3：用户确认 storage=SQLite-CAS。",
+    "control_events": []
+  }
+]

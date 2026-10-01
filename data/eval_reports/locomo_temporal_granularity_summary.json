@@ -1,0 +1,22 @@
+{
+  "questions": 20,
+  "status_counts": {
+    "baseline": {
+      "justified_abstention": 2,
+      "relative_only": 1,
+      "contradicted": 8,
+      "grounded": 3,
+      "overprecise": 5,
+      "missed_evidence": 1
+    },
+    "candidate": {
+      "justified_abstention": 2,
+      "relative_only": 1,
+      "contradicted": 2,
+      "grounded": 9,
+      "overprecise": 5,
+      "missed_evidence": 1
+    }
+  },
+  "scope": "post hoc single-agent source-consistency labels; not accuracy or independent review"
+}

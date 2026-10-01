@@ -1,0 +1,23 @@
+{
+  "dataset_sha256": "553cd5a15e25f2ceccc6ed185221eba645080c93e5b91087560a91aa5961f365",
+  "temporal_questions": 28,
+  "support_types": {
+    "exact_day": 8,
+    "insufficient": 1,
+    "range_or_month": 9,
+    "duration": 3,
+    "bounded_only": 7
+  },
+  "gold_statuses": {
+    "matches_source": 19,
+    "unsupported": 5,
+    "conflicts_source": 1,
+    "overprecise": 3
+  },
+  "exact_day_gold_consistent_n": 7,
+  "exact_day_source_checked": {
+    "baseline": 1,
+    "candidate": 3
+  },
+  "scope": "single-agent source check of exact-day subset; not independent grading"
+}

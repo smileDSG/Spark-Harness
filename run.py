@@ -46,6 +46,8 @@ def _print_qr(text):
         qr.print_ascii(invert=True)
     except ImportError:
         print("（未安装 qrcode，跳过二维码：pip install qrcode）")
+    except UnicodeEncodeError:
+        print("（当前终端不支持二维码字符，请直接打开上方地址）")
 
 
 def main():

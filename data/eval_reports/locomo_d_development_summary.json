@@ -1,0 +1,42 @@
+{
+  "rows": 120,
+  "grade_failures": 0,
+  "groups": {
+    "baseline": {
+      "answerable": 50,
+      "answerable_correct": 1,
+      "answerable_partial": 0,
+      "category5": 10,
+      "category5_correct": 10,
+      "mean_model_tokens": 530.0,
+      "mean_seconds": 0.83,
+      "max_context_tokens": 1630,
+      "context_over_budget": 0
+    },
+    "chronological_memory": {
+      "answerable": 50,
+      "answerable_correct": 1,
+      "answerable_partial": 2,
+      "category5": 10,
+      "category5_correct": 10,
+      "mean_model_tokens": 1010.8,
+      "mean_seconds": 0.87,
+      "max_context_tokens": 2072,
+      "context_over_budget": 0
+    }
+  },
+  "formation": {
+    "approved_per_conversation": {
+      "conv-26": 57,
+      "conv-30": 57
+    },
+    "gold_evidence_count": 78,
+    "source_turn_selected": 27,
+    "retrieved_evidence": 9,
+    "injected_evidence": 9,
+    "questions_any_injected": 8,
+    "questions_all_injected": 7,
+    "mean_memory_tokens": 396.0,
+    "memory_compression_events": 0
+  }
+}

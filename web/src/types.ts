@@ -26,7 +26,26 @@ export interface StreamEvent {
     | "reflect"
     | "delta"
     | "ask"
+    | "task_ledger"
+    | "task_ledger_changed"
     | "done"
     | "error";
   [key: string]: any;
+}
+
+export interface TaskLedgerStepView {
+  id: number;
+  status: string;
+}
+
+export interface TaskLedgerView {
+  task_id?: string;
+  ledger_event_id?: number;
+  ledger_event_type?: string;
+  status?: string;
+  next_action?: string;
+  current_step_id?: number | null;
+  steps: TaskLedgerStepView[];
+  evidence_count?: number;
+  error_count?: number;
 }

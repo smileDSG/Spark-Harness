@@ -1,5 +1,14 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import { AuthUser, FileEntry, downloadFile, listFiles, readFile, uploadFile } from "../api";
+import {
+  AuthUser,
+  FileEntry,
+  downloadFile,
+  getWorkRoot as apiGetWorkRoot,
+  listFiles,
+  readFile,
+  setWorkRoot as apiSetWorkRoot,
+  uploadFile,
+} from "../api";
 
 interface Props {
   user: AuthUser;
@@ -47,11 +56,23 @@ function FileIcon() {
   );
 }
 
+function PinIcon() {
+  return (
+    <svg viewBox="0 0 24 24" width="13" height="13" fill="currentColor" aria-hidden>
+      <path d="M16 3l5 5-3 1-3 3 1 5-2 2-4-4-3 3-1-1 3-2" />
+      <path d="M3 16l3 3" />
+    </svg>
+  );
+}
+
 /**
- * 手机端文件浏览器：翻电脑 notes 目录、看/下载/上传文件。
+ * 移动端文件浏览器（升级版）：
+ *  1. 以【访问根】为起点浏览整个磁盘（上级/回根），
+ *  2. 读/下载白名单文本，上传到当前目录，
+ *  3. 目录行"设为任务点"：把 agent 的工作根切到这里（agent 只改这个目录内）。
  *
- * 通过 URL hash `#/mobile` 进入（见 App.tsx 的路由判断），
- * 返回聊天就清掉 hash。桌面端没有入口，不受影响。
+ * 通过 URL hash `#/mobile/files` 进入（见 App.tsx 的路由判断），
+ * 「返回对话」切回 `#/mobile`。桌面端没有入口，不受影响。
  */
 export default function MobileFiles({ user }: Props) {
   const [dir, setDir] = useState("");
@@ -61,6 +82,7 @@ export default function MobileFiles({ user }: Props) {
   const [view, setView] = useState<ViewState | null>(null);
   const [uploading, setUploading] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
+  const [workRoot, setWorkRoot] = useState<string>("");
   const fileInput = useRef<HTMLInputElement>(null);
 
   const load = useCallback((target: string) => {
@@ -77,6 +99,9 @@ export default function MobileFiles({ user }: Props) {
 
   useEffect(() => {
     load("");
+    apiGetWorkRoot()
+      .then(setWorkRoot)
+      .catch(() => setWorkRoot(""));
   }, [load]);
 
   const open = (path: string, name: string) => {
@@ -121,6 +146,16 @@ export default function MobileFiles({ user }: Props) {
     }
   };
 
+  const setAsWork = async (path: string, name: string) => {
+    try {
+      const label = await apiSetWorkRoot(path);
+      setWorkRoot(label);
+      setNotice(`已将 "${name}" 设为任务点，agent 将只在该目录内改动`);
+    } catch (e) {
+      setNotice(`设置失败：${errMsg(e)}`);
+    }
+  };
+
   const pick = (f: File | null) => {
     if (!f) return;
     setUploading(true);
@@ -146,17 +181,26 @@ export default function MobileFiles({ user }: Props) {
   return (
     <div className="mfiles">
       <header className="mfiles-head">
-        <button className="mfiles-back" onClick={() => (window.location.hash = "")}>
-          返回聊天
+        <button className="mfiles-back" onClick={() => (window.location.hash = "#/mobile")}>
+          返回对话
         </button>
         <div className="mfiles-title">
-          文件<small>（{user.username}）</small>
+          磁盘文件<small>（{user.username}）</small>
         </div>
       </header>
 
+      <div className="mfiles-workroot">
+        <span className="mfiles-workroot-label">
+          <PinIcon /> 任务点
+        </span>
+        <span className="mfiles-workroot-value">
+          {workRoot ? `agent 将只在「${workRoot}」内改动` : "未设置（agent 默认只动笔记目录）"}
+        </span>
+      </div>
+
       <div className="mfiles-crumbs">
         <button className={dir ? "" : "crumb-cur"} onClick={() => load("")}>
-          笔记
+          磁盘
         </button>
         {crumbs.map((c) => (
           <span key={c.target} className="crumb-seg">
@@ -202,6 +246,15 @@ export default function MobileFiles({ user }: Props) {
                 <FolderIcon />
               </span>
               <span className="mfile-name">{e.name}</span>
+              <button
+                className="mfile-action"
+                onClick={(ev) => {
+                  ev.stopPropagation();
+                  setAsWork(e.path, e.name);
+                }}
+              >
+                设为任务点
+              </button>
               <span className="mfile-arrow">›</span>
             </div>
           ) : (

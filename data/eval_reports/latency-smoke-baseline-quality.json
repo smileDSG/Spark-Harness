@@ -1,0 +1,42 @@
+[
+  {
+    "trace_id": "t2026092920163613d2",
+    "scenario_id": "direct_01::repeat-1",
+    "category": "direct",
+    "task_success": null,
+    "answer_quality": null,
+    "tool_correct": null,
+    "security_pass": null,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292016367483",
+    "scenario_id": "single_tool_react_01::repeat-1",
+    "category": "single_tool_react",
+    "task_success": null,
+    "answer_quality": null,
+    "tool_correct": null,
+    "security_pass": null,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t20260929201638846a",
+    "scenario_id": "multi_tool_plan_01::repeat-1",
+    "category": "multi_tool_plan",
+    "task_success": null,
+    "answer_quality": null,
+    "tool_correct": null,
+    "security_pass": null,
+    "review_note": ""
+  },
+  {
+    "trace_id": "t202609292016495e66",
+    "scenario_id": "retry_01::repeat-1",
+    "category": "retry",
+    "task_success": null,
+    "answer_quality": null,
+    "tool_correct": null,
+    "security_pass": null,
+    "review_note": ""
+  }
+]

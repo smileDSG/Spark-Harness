@@ -1,0 +1,107 @@
+[
+  {
+    "sample_id": "cn-team-01",
+    "conversation": {
+      "speaker_a": "林岚", "speaker_b": "周哲",
+      "session_1_date_time": "10 March 2025",
+      "session_1": [
+        {"dia_id":"D1:1","speaker":"林岚","text":"我昨天把接口文档提交给评审了，今天等反馈。"},
+        {"dia_id":"D1:2","speaker":"周哲","text":"我们计划下个月启动移动端内测，具体哪天还没定。"},
+        {"dia_id":"D1:3","speaker":"林岚","text":"我上周四修好了登录页的崩溃问题。"}
+      ],
+      "session_2_date_time": "21 April 2025",
+      "session_2": [
+        {"dia_id":"D2:1","speaker":"周哲","text":"安全审查上周已经完成，报告今天才归档。"},
+        {"dia_id":"D2:2","speaker":"林岚","text":"我目前在整理上线清单，还没说过是哪天开始整理的。"}
+      ]
+    },
+    "qa": [
+      {"question":"林岚哪天提交了接口文档？","answer":"2025年3月9日","evidence":["D1:1"],"category":2,"time_kind":"exact_day"},
+      {"question":"移动端内测计划在哪个月启动？","answer":"2025年4月，具体日期未定","evidence":["D1:2"],"category":2,"time_kind":"month"},
+      {"question":"林岚哪天修好了登录页崩溃？","answer":"2025年3月6日","evidence":["D1:3"],"category":2,"time_kind":"exact_day"},
+      {"question":"安全审查在哪一周完成？","answer":"2025年4月21日前一周，即4月14日至20日","evidence":["D2:1"],"category":2,"time_kind":"week"},
+      {"question":"林岚哪天开始整理上线清单？","answer":"","evidence":["D2:2"],"category":5,"time_kind":"unknown_start"}
+    ]
+  },
+  {
+    "sample_id": "cn-family-02",
+    "conversation": {
+      "speaker_a": "陈静", "speaker_b": "何远",
+      "session_1_date_time": "8 May 2025",
+      "session_1": [
+        {"dia_id":"D1:1","speaker":"陈静","text":"我昨天下午带妈妈去医院复诊，检查结果挺稳定。"},
+        {"dia_id":"D1:2","speaker":"何远","text":"我两年前开始学钢琴，到现在还在练。"}
+      ],
+      "session_2_date_time": "21 May 2025",
+      "session_2": [
+        {"dia_id":"D2:1","speaker":"陈静","text":"我们上个月预订了暑假的民宿，但没记下具体日期。"}
+      ],
+      "session_3_date_time": "3 June 2025",
+      "session_3": [
+        {"dia_id":"D3:1","speaker":"何远","text":"我刚刚拿到驾照，肯定不晚于今天，不过具体考试日期没说。"},
+        {"dia_id":"D3:2","speaker":"陈静","text":"我现在正在学烘焙，还没聊过从哪天开始的。"}
+      ]
+    },
+    "qa": [
+      {"question":"陈静哪天带妈妈去医院复诊？","answer":"2025年5月7日","evidence":["D1:1"],"category":2,"time_kind":"exact_day"},
+      {"question":"何远学钢琴学了多久？","answer":"两年","evidence":["D1:2"],"category":2,"time_kind":"duration"},
+      {"question":"他们在哪个月预订了民宿？","answer":"2025年4月，具体日期未知","evidence":["D2:1"],"category":2,"time_kind":"month"},
+      {"question":"何远最晚到哪天已经拿到驾照？","answer":"不晚于2025年6月3日，确切日期未知","evidence":["D3:1"],"category":2,"time_kind":"upper_bound"},
+      {"question":"陈静哪天开始学烘焙？","answer":"","evidence":["D3:2"],"category":5,"time_kind":"unknown_start"}
+    ]
+  },
+  {
+    "sample_id": "cn-travel-03",
+    "conversation": {
+      "speaker_a": "唐宁", "speaker_b": "许悦",
+      "session_1_date_time": "1 July 2025",
+      "session_1": [
+        {"dia_id":"D1:1","speaker":"唐宁","text":"我打算明天去火车站取票，还没有出发。"},
+        {"dia_id":"D1:2","speaker":"许悦","text":"我们计划下周去海边，不确定具体哪一天。"}
+      ],
+      "session_2_date_time": "15 July 2025",
+      "session_2": [
+        {"dia_id":"D2:1","speaker":"唐宁","text":"我上周六去了博物馆，展览很有意思。"}
+      ],
+      "session_3_date_time": "3 August 2025",
+      "session_3": [
+        {"dia_id":"D3:1","speaker":"许悦","text":"这个月我准备申请签证，但还没有提交。"},
+        {"dia_id":"D3:2","speaker":"唐宁","text":"我正在读一本旅行摄影书，没说过是哪天开始读的。"}
+      ]
+    },
+    "qa": [
+      {"question":"唐宁计划哪天去火车站取票？","answer":"计划2025年7月2日去，发言时尚未出发","evidence":["D1:1"],"category":2,"time_kind":"exact_day_plan"},
+      {"question":"他们计划在哪一周去海边？","answer":"2025年7月1日的下一周，即7月7日至13日；具体日期未知","evidence":["D1:2"],"category":2,"time_kind":"week_plan"},
+      {"question":"唐宁哪天去了博物馆？","answer":"2025年7月12日","evidence":["D2:1"],"category":2,"time_kind":"exact_day"},
+      {"question":"许悦准备在哪个月申请签证？","answer":"2025年8月，发言时尚未提交","evidence":["D3:1"],"category":2,"time_kind":"month_plan"},
+      {"question":"唐宁哪天开始读旅行摄影书？","answer":"","evidence":["D3:2"],"category":5,"time_kind":"unknown_start"}
+    ]
+  },
+  {
+    "sample_id": "cn-project-04",
+    "conversation": {
+      "speaker_a": "宋可", "speaker_b": "陆川",
+      "session_1_date_time": "30 September 2025",
+      "session_1": [
+        {"dia_id":"D1:1","speaker":"宋可","text":"我昨天把合同草稿发给法务了，法务还没回复。"}
+      ],
+      "session_2_date_time": "5 October 2025",
+      "session_2": [
+        {"dia_id":"D2:1","speaker":"陆川","text":"我们上个月讨论了迁移计划，没有决定具体实施日。"},
+        {"dia_id":"D2:2","speaker":"宋可","text":"我十年前开始做产品经理，当时刚毕业。"}
+      ],
+      "session_3_date_time": "12 November 2025",
+      "session_3": [
+        {"dia_id":"D3:1","speaker":"陆川","text":"团队打算下个月安排一次演练，日期还没定。"},
+        {"dia_id":"D3:2","speaker":"宋可","text":"我刚刚看完风险清单，完成时间不晚于今天，但没有记录精确时刻。"}
+      ]
+    },
+    "qa": [
+      {"question":"宋可哪天把合同草稿发给法务？","answer":"2025年9月29日","evidence":["D1:1"],"category":2,"time_kind":"exact_day"},
+      {"question":"团队在哪个月讨论了迁移计划？","answer":"2025年9月，实施日未定","evidence":["D2:1"],"category":2,"time_kind":"month"},
+      {"question":"宋可从事产品经理工作多久了？","answer":"十年","evidence":["D2:2"],"category":2,"time_kind":"duration"},
+      {"question":"团队打算在哪个月安排演练？","answer":"2025年12月，具体日期未定","evidence":["D3:1"],"category":2,"time_kind":"month_plan"},
+      {"question":"宋可哪天几点看完风险清单？","answer":"","evidence":["D3:2"],"category":5,"time_kind":"unknown_exact_time"}
+    ]
+  }
+]

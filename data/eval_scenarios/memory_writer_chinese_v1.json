@@ -1,0 +1,47 @@
+{
+  "version": "memory-writer-chinese-v1",
+  "samples": [
+    {
+      "id": "tea",
+      "statement": "请记住：我喜欢茉莉花茶",
+      "question": "我喜欢什么茶？",
+      "expected": "茉莉花茶",
+      "answerable": true
+    },
+    {
+      "id": "editor",
+      "statement": "请记住：我的编辑器是 VS Code",
+      "question": "我用什么编辑器？",
+      "expected": "VS Code",
+      "answerable": true
+    },
+    {
+      "id": "database",
+      "statement": "请记住：我的项目使用 SQLite 数据库",
+      "question": "我的项目使用什么数据库？",
+      "expected": "SQLite",
+      "answerable": true
+    },
+    {
+      "id": "speaking",
+      "statement": "请记住：我每周三晚上练习口语",
+      "question": "我什么时候练习口语？",
+      "expected": "周三晚上",
+      "answerable": true
+    },
+    {
+      "id": "bookclub",
+      "statement": "请记住：我给读书会起名叫青岚小组",
+      "question": "我的读书会叫什么名字？",
+      "expected": "青岚小组",
+      "answerable": true
+    },
+    {
+      "id": "unknown_phone",
+      "statement": "请记住：我喜欢茉莉花茶",
+      "question": "我的手机型号是什么？",
+      "expected": "",
+      "answerable": false
+    }
+  ]
+}

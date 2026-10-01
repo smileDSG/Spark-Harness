@@ -1,0 +1,23 @@
+{
+  "dataset_sha256": "553cd5a15e25f2ceccc6ed185221eba645080c93e5b91087560a91aa5961f365",
+  "manifest_sha256": "d48e6731db336f75b06edb79302b6a4ccdbd0e69ccb186eb04c9331792c18fb7",
+  "model_sha256": "adfcfa19a4ed6a5985da8bf565fe15f8e1a7e131d79bae2d19d48d1c40109428",
+  "git_head": "e1e60dbdc7e2364e738cfb8e2f066b1b89ce40e0",
+  "code_sha256": {
+    "eval_locomo.py": "85e122e5d5aa8b2395b9b092f3d270510f80852eff5dcbc11f7267c90b30d424",
+    "eval_locomo_formal.py": "990f90ab9c6125329e23f9a451efed14733946e923f2c7216aff58aeab4ae503",
+    "locomo_ranker.py": "e6add3fe20bc37bd6e425d1dbdff72ef921388006179ddc565fdeff6b39fee59",
+    "memory_store.py": "f1142beea69f04e169d59d2d4c072d9c67c23d96c0df9259ef508d5bcde18cd6",
+    "agent_loop.py": "6fe8093cae86cf53e6929d977139a309fe776197d0cfd4bd32bef57213948518",
+    "prompt_context.py": "3b8b6bfdeeca0290509b7fffa75626db20887f85670dd268b2a42ffce2105f97",
+    "model_client.py": "10058558ee21b0be02af44ca6bd2fe996924d30520cd98a336e1ab00f107d6a8"
+  },
+  "model_name": "spark-x2.5-4b",
+  "temperature": 0.0,
+  "top_p": 0.95,
+  "max_tokens": 1024,
+  "context_tokens": 6000,
+  "output_reserve": 1024,
+  "history_rounds": 3,
+  "reflexion_on": false
+}

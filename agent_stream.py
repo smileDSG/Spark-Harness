@@ -29,7 +29,10 @@ import agent_loop
 import model_client
 
 
-async def run_stream(user_text, history=None, resume_answer=None, verbose=False):
+async def run_stream(
+    user_text, history=None, resume_answer=None, verbose=False, *, session_id="",
+    resume_run_id=None, skill=None,
+):
     """异步生成器：一边跑 Agent 循环，一边把事件块吐出来。
 
     参数与 agent_loop.run 完全一致（history / resume_answer / verbose）。
@@ -46,6 +49,9 @@ async def run_stream(user_text, history=None, resume_answer=None, verbose=False)
                 resume_answer=resume_answer,
                 verbose=verbose,
                 emit=events.put,          # 每个事件直接进队，顺序天然正确
+                session_id=session_id,
+                resume_run_id=resume_run_id,
+                skill=skill,
             )
             events.put({"type": "done", **outcome})
         except model_client.ModelError as err:

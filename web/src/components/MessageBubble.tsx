@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { fetchTrace } from "../api";
 import { ChatMessage } from "../types";
 
 const STOPPED_LABEL: Record<string, string> = {
@@ -13,6 +14,23 @@ const STOPPED_LABEL: Record<string, string> = {
 function MetaBar({ msg }: { msg: ChatMessage }) {
   if (msg.role !== "assistant" || !msg.meta) return null;
   const m = msg.meta;
+  const [trace, setTrace] = useState<Record<string, unknown> | null>(null);
+  const [traceError, setTraceError] = useState("");
+  const [loadingTrace, setLoadingTrace] = useState(false);
+
+  const showTrace = async () => {
+    if (!m.traceId || loadingTrace) return;
+    setLoadingTrace(true);
+    setTraceError("");
+    try {
+      setTrace(await fetchTrace(m.traceId));
+    } catch (cause) {
+      setTraceError(cause instanceof Error ? cause.message : String(cause));
+    } finally {
+      setLoadingTrace(false);
+    }
+  };
+
   return (
     <div className="meta-bar">
       <span className="meta-chip">{m.rounds} 轮</span>
@@ -32,9 +50,16 @@ function MetaBar({ msg }: { msg: ChatMessage }) {
           ))}
         </details>
       )}
-      <a className="trace-link" href={`/api/traces/${m.traceId}`} target="_blank" rel="noreferrer">
-        查看运行记录
-      </a>
+      <button className="trace-link" type="button" onClick={() => void showTrace()} disabled={loadingTrace}>
+        {loadingTrace ? "加载中…" : "查看运行记录"}
+      </button>
+      {traceError && <div className="trace-error">{traceError}</div>}
+      {trace && (
+        <details className="trace-details" open>
+          <summary>运行记录详情</summary>
+          <pre>{JSON.stringify(trace, null, 2)}</pre>
+        </details>
+      )}
     </div>
   );
 }

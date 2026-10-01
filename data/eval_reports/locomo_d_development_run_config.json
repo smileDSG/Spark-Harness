@@ -1,0 +1,31 @@
+{
+  "purpose": "chronological QA-blind D-proxy development diagnostic",
+  "dataset_commit": "3eb6f2c585f5e1699204e3c3bdf7adc5c28cb376",
+  "dataset_sha256": "553cd5a15e25f2ceccc6ed185221eba645080c93e5b91087560a91aa5961f365",
+  "sample_ids": ["conv-26", "conv-30"],
+  "answerable_per_sample": 25,
+  "unanswerable_per_sample": 5,
+  "conditions": ["baseline", "chronological_memory"],
+  "model_name": "spark-x2.5-4b",
+  "model_sha256_from_prior_verified_run": "adfcfa19a4ed6a5985da8bf565fe15f8e1a7e131d79bae2d19d48d1c40109428",
+  "model_hash_reverified_this_run": false,
+  "temperature": 0.0,
+  "top_p": 0.95,
+  "context_tokens": 6000,
+  "output_reserve": 1024,
+  "history_rounds": 3,
+  "reflexion_on": false,
+  "code_sha256_after_run": {
+    "eval_locomo_d.py": "50250ec840e0942e281876e669bfd899088aae0a9bfa223adcea5b7303a44172",
+    "eval_locomo.py": "3e55fafb6003979512a40c4e0a742ca47cbb186e08a5019dec0a910903f18356",
+    "grade_locomo_d.py": "947c77ae23bdace2eabe4a9fae6f35b85b876f8b3c019f09ab31bd417226440a",
+    "memory_store.py": "de3a866ee5868682c32f0664e4375ac1db739473f54c767a037acfd4dccaddc9",
+    "memory_writer.py": "6fdfdd5361f4b6ae8b5a616e39ca49b8a87978048ad6bb67d00930a49b7248cc",
+    "agent_loop.py": "e265abfc2a05d22a719d62a394e28580e75759bc95fcf2c821a385676143f243"
+  },
+  "artifact_sha256": {
+    "locomo_d_development_2x30.jsonl": "5d6def738aea39d1e96d3d5f862ba3ac4ccff786e5dc2c7c72889e1299c2a918",
+    "locomo_d_development_grades.jsonl": "025184b8a15297d1c950fb0b179ab5afbbac76beb4ed68cda8346f7b69f46235",
+    "locomo_d_development_summary_reviewed.json": "795ca568530a22c013a2e1b7dc83daf275180be4b71785e055af850db8ef6ad0"
+  }
+}

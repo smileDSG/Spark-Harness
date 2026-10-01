@@ -58,6 +58,10 @@ def show_detail(trace_id):
 def show_stats(days=7):
     data = trace_store.stats(days)
     s = data["summary"] or {}
+
+    def fmt(value):
+        return "-" if value is None else value
+
     print(f"最近 {days} 天统计")
     print("=" * 46)
     print("请求总数        :", s.get("requests") or 0)
@@ -66,6 +70,38 @@ def show_stats(days=7):
     print("累计 tokens     :", s.get("total_tokens") or 0)
     print("累计耗时        :", round(s.get("total_seconds") or 0, 1), "秒")
     print("工具调用失败次数:", data["failed_tool_calls"])
+
+    print("\n延迟分位数（样本 / P50 / P95 / P99）：")
+    for name, item in data.get("latency", {}).items():
+        print(
+            f"  {name:<24} {item.get('samples', 0):>4} / "
+            f"{fmt(item.get('p50'))} / {fmt(item.get('p95'))} / "
+            f"{fmt(item.get('p99'))} 秒"
+        )
+
+    model_latency = data.get("stage_latency", {}).get("model", {})
+    if model_latency:
+        print("\n模型阶段分位数：")
+        for stage, item in model_latency.items():
+            print(
+                f"  {stage:<20} {item.get('samples', 0):>4} / "
+                f"{fmt(item.get('p50'))} / {fmt(item.get('p95'))} / "
+                f"{fmt(item.get('p99'))} 秒"
+            )
+
+    print("进展分类：")
+    if data.get("progress_classifications"):
+        for item in data["progress_classifications"]:
+            print(f"  {item['classification']:<22} {item['times']} 次")
+    else:
+        print("  （还没有进展分类记录）")
+
+    print("循环决策：")
+    if data.get("loop_decisions"):
+        for item in data["loop_decisions"]:
+            print(f"  {item['decision']:<22} {item['times']} 次")
+    else:
+        print("  （还没有循环决策记录）")
 
     print("\n工具调用排行：")
     if data["tool_calls"]:

@@ -28,6 +28,7 @@ write_note 只会新建、不许覆盖，所以这件事当时**根本做不到*
 """
 
 import fnmatch
+import hashlib
 import re
 from datetime import datetime
 from pathlib import Path
@@ -39,7 +40,17 @@ import config
 PROJECT_DIR = Path(__file__).parent.resolve()
 NOTES_ROOT = (PROJECT_DIR / config.NOTES_ROOT).resolve()
 
-ALLOWED_SUFFIXES = {".md", ".txt", ".py", ".json", ".csv", ".log"}  # 只碰文本文件
+# 访问根：手机端能浏览/读/下载/上传的范围，可配多个（见 config.ACCESS_ROOTS）。
+# 未配置则退回笔记根，与旧版一致。手机上看到的"虚拟根"就是这组根的列表。
+ACCESS_ROOTS = config.ACCESS_ROOTS or [NOTES_ROOT]
+# 工作根：agent 只能在这个目录内改动（MVP 的"任务点"）。默认=notes，即未选任务点时不放开。
+# 模块级可变，由 set_work_root() 切换；MVP 用全局单一值（单账号自用），多用户隔离放 V2。
+WORK_DIR = NOTES_ROOT
+
+ALLOWED_SUFFIXES = {
+    ".md", ".txt", ".py", ".json", ".csv", ".log",            # 原有文本
+    ".html", ".css", ".js", ".ts", ".tsx", ".vue",            # Web / 代码类（移动端 MVP）
+}
 MAX_FILE_BYTES = 1_000_000   # 单个文件超过 1MB 直接拒绝
 MAX_READ_LINES = 200         # 单次最多读 200 行，防止撑爆上下文
 MAX_SEARCH_HITS = 50         # 搜索最多扫出的命中条数上限
@@ -61,7 +72,7 @@ def _normalize_rel(raw_path):
     否则会变成 notes/notes/计划.md 这种找不到的路径。
     """
     text = str(raw_path).strip().replace("\\", "/")
-    root_name = NOTES_ROOT.name
+    root_name = WORK_DIR.name
     if text == root_name:
         return ""
     if text.startswith(root_name + "/"):
@@ -78,12 +89,12 @@ def _safe_path(raw_path, must_exist=True):
     if raw_path is None or not str(raw_path).strip():
         raise ToolError("缺少 path 参数：请提供文件路径，例如 计划.md")
 
-    candidate = (NOTES_ROOT / _normalize_rel(raw_path)).resolve()
+    candidate = (WORK_DIR / _normalize_rel(raw_path)).resolve()
 
     # 判断是否在允许目录内：要么就是根目录本身，要么根目录是它的上级之一
-    if candidate != NOTES_ROOT and NOTES_ROOT not in candidate.parents:
+    if candidate != WORK_DIR and WORK_DIR not in candidate.parents:
         raise ToolError(
-            f"路径超出允许范围。只能访问 {NOTES_ROOT} 目录内的文件，请换一个路径。"
+            f"路径超出允许范围。只能访问 {WORK_DIR} 目录内的文件，请换一个路径。"
         )
 
     if candidate.suffix.lower() not in ALLOWED_SUFFIXES:
@@ -104,12 +115,144 @@ def _safe_path(raw_path, must_exist=True):
 def _safe_dir(raw_dir):
     """同样检查，只不过这次要的是一个目录。"""
     text = _normalize_rel(raw_dir) if raw_dir else ""
-    candidate = (NOTES_ROOT / text).resolve()
-    if candidate != NOTES_ROOT and NOTES_ROOT not in candidate.parents:
-        raise ToolError(f"目录超出允许范围。只能访问 {NOTES_ROOT} 内的目录。")
+    candidate = (WORK_DIR / text).resolve()
+    if candidate != WORK_DIR and WORK_DIR not in candidate.parents:
+        raise ToolError(f"目录超出允许范围。只能访问 {WORK_DIR} 内的目录。")
     if not candidate.is_dir():
         raise ToolError(f"目录不存在：{text or '.'}。")
     return candidate
+
+
+# ---------- 访问根（手机端浏览/读/下载/上传用；与 agent 工作根解耦） ----------
+#
+# 手机端看到的路径是"虚拟根 + 根内相对路径"的写法，例如：
+#     ""                        → 虚拟根（列出所有可访问的根）
+#     "E:"                      → E 盘根目录
+#     "E:/workbuddy/my-project" → E 盘里的某个项目
+# 第一段是"根的名字"（盘符根给 E:，普通目录给目录名），后面是根内相对路径。
+# 好处：路径本身自带"属于哪个根"，后端不需要额外状态就能还原成绝对路径。
+
+def _root_token(root: Path) -> str:
+    """根在虚拟根里的显示名：Windows 盘符根给 'E:'，普通目录给它的目录名。"""
+    if root.parent == root:          # 盘符根（E:\ 的上级还是自己）
+        return root.drive or root.name
+    return root.name
+
+
+def _split_access_rel(rel) -> tuple[str, str]:
+    """把 "E:/a/b" 拆成 ("E:", "a/b")；"E:" 拆成 ("E:", "")。"""
+    text = str(rel or "").strip().replace("\\", "/").strip("/")
+    head, _, rest = text.partition("/")
+    return head, rest
+
+
+def _find_root(token: str):
+    """按名字找根；盘符大小写不敏感。找不到返回 None。"""
+    for root in ACCESS_ROOTS:
+        name = _root_token(root)
+        if name == token or name.lower() == token.lower():
+            return root
+    return None
+
+
+def _within_access(candidate: Path) -> bool:
+    """候选路径是否落在任一访问根内（含根本身）。"""
+    return any(candidate == r or r in candidate.parents for r in ACCESS_ROOTS)
+
+
+def access_root_entries():
+    """虚拟根的内容：把每个可访问的根列成一条目录项。"""
+    out = []
+    for root in ACCESS_ROOTS:
+        if not root.is_dir():
+            continue
+        token = _root_token(root)
+        out.append({
+            "name": token,
+            "path": token,
+            "type": "dir",
+            "size": None,
+            "mtime": int(root.stat().st_mtime),
+        })
+    return out
+
+
+def access_rel(target: Path) -> str:
+    """绝对路径 → 手机端写法（access 的反向操作）。"""
+    for root in ACCESS_ROOTS:
+        if target == root:
+            return _root_token(root)
+        if root in target.parents:
+            return f"{_root_token(root)}/{target.relative_to(root).as_posix()}"
+    return str(target)
+
+
+def _access_dir(raw_dir):
+    """列目录用：还原到某个访问根下并校验越界。虚拟根（空串）由调用方另行处理。"""
+    head, rest = _split_access_rel(raw_dir)
+    if not head:
+        raise ToolError("虚拟根不是真实目录，请先选择一个盘或目录。")
+    root = _find_root(head)
+    if root is None:
+        raise ToolError(f"未知的根：{head}。可访问的根有：" +
+                        "、".join(_root_token(r) for r in ACCESS_ROOTS))
+    candidate = (root / rest).resolve()
+    if not _within_access(candidate):
+        raise ToolError(f"目录超出允许范围。只能访问 {head} 内的目录。")
+    if not candidate.is_dir():
+        raise ToolError(f"目录不存在：{rest or head}。")
+    return candidate
+
+
+def _access_path(raw_path, must_exist=True):
+    """读/下载用：还原到访问根下、套白名单与大小校验（与 _safe_path 同构）。"""
+    if raw_path is None or not str(raw_path).strip():
+        raise ToolError("缺少 path 参数：请提供文件路径。")
+    head, rest = _split_access_rel(raw_path)
+    root = _find_root(head)
+    if root is None or not rest:
+        raise ToolError(f"路径不完整：请给出「根/文件」，例如 E:/项目/说明.md")
+    candidate = (root / rest).resolve()
+    if not _within_access(candidate):
+        raise ToolError(f"路径超出允许范围。只能访问 {head} 内的文件。")
+    if candidate.suffix.lower() not in ALLOWED_SUFFIXES:
+        allowed = "、".join(sorted(ALLOWED_SUFFIXES))
+        raise ToolError(f"只能读写文本文件（{allowed}），这个文件类型不允许访问。")
+    if must_exist and not candidate.is_file():
+        raise ToolError(f"文件不存在：{candidate.name}。")
+    if must_exist and candidate.stat().st_size > MAX_FILE_BYTES:
+        raise ToolError(
+            f"文件太大（{round(candidate.stat().st_size / 1000, 1)} KB），"
+            f"超过 {round(MAX_FILE_BYTES / 1_000_000, 2)} MB 上限。"
+        )
+    return candidate
+
+
+def _work_root_label() -> str:
+    """工作根的人类可读标签（供前端展示）。"""
+    return access_rel(WORK_DIR)
+
+
+def set_work_root(rel_dir=""):
+    """把 agent 的工作根切到某个访问根内的目录；空串=还原默认笔记根。
+
+    只允许切到访问根**内部**（不能直接等于某个根），避免一放开就是整个盘。
+    返回工作根标签供前端展示。
+    """
+    global WORK_DIR
+    if not str(rel_dir or "").strip():
+        WORK_DIR = NOTES_ROOT
+        return _work_root_label()
+    target = _access_dir(rel_dir)
+    if any(target == r for r in ACCESS_ROOTS):
+        raise ToolError("不能把整个盘设为工作目录，请往下选一个具体的项目目录。")
+    WORK_DIR = target
+    return _work_root_label()
+
+
+def get_work_root_str():
+    """当前工作根标签（给前端初始态展示）。"""
+    return _work_root_label()
 
 
 def _write_text(file_path, content):
@@ -144,11 +287,11 @@ def tool_list_files(dir=""):
     target = _safe_dir(dir)
     entries = sorted(target.iterdir(), key=lambda p: (p.is_file(), p.name.lower()))
     if not entries:
-        return f"目录 {target.relative_to(NOTES_ROOT) or '.'} 是空的。"
+        return f"目录 {target.relative_to(WORK_DIR) or '.'} 是空的。"
 
-    lines = [f"目录 {(target.relative_to(NOTES_ROOT))!s} 下共有 {len(entries)} 项："]
+    lines = [f"目录 {(target.relative_to(WORK_DIR))!s} 下共有 {len(entries)} 项："]
     for item in entries:
-        rel = item.relative_to(NOTES_ROOT)
+        rel = item.relative_to(WORK_DIR)
         if item.is_dir():
             lines.append(f"  [文件夹] {rel}/")
         else:
@@ -175,7 +318,7 @@ def tool_read_file(path, max_lines=MAX_READ_LINES):
             f"\n\n[注意：内容已被截断，以上只是前 {max_lines} 行，"
             f"全文共 {len(all_lines)} 行]"
         )
-    return f"文件 {file_path.relative_to(NOTES_ROOT)} 的内容：\n\n{body}"
+    return f"文件 {file_path.relative_to(WORK_DIR)} 的内容：\n\n{body}"
 
 
 def tool_glob_files(pattern="*.md", dir=""):
@@ -198,7 +341,7 @@ def tool_glob_files(pattern="*.md", dir=""):
         if len(hits) >= MAX_GLOB_HITS:
             truncated = True
             break
-        hits.append((item.relative_to(NOTES_ROOT), item.stat().st_size))
+        hits.append((item.relative_to(WORK_DIR), item.stat().st_size))
 
     if not hits:
         return (f"没有找到匹配「{pattern}」的文件。"
@@ -256,7 +399,7 @@ def tool_search_files(keyword, max_results=10, dir="", regex=False):
             continue
         for line_no, line in enumerate(content.splitlines(), start=1):
             if matcher(line):
-                rel = file_path.relative_to(NOTES_ROOT)
+                rel = file_path.relative_to(WORK_DIR)
                 hits.append(f"{rel} 第 {line_no} 行：{line.strip()}")
                 if len(hits) >= MAX_SEARCH_HITS:
                     break
@@ -286,8 +429,8 @@ def tool_write_note(title, content):
         raise ToolError("缺少 content 参数：请提供笔记正文。")
 
     safe_name = re.sub(r'[\\/:*?"<>|]', "_", str(title).strip())
-    file_path = (NOTES_ROOT / f"{safe_name}.md").resolve()
-    if NOTES_ROOT not in file_path.parents:
+    file_path = (WORK_DIR / f"{safe_name}.md").resolve()
+    if WORK_DIR not in file_path.parents:
         raise ToolError("文件名不合法，请换一个标题。")
     if file_path.exists():
         raise ToolError(
@@ -297,7 +440,7 @@ def tool_write_note(title, content):
 
     stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
     _write_text(file_path, f"# {safe_name}\n\n> 创建时间：{stamp}\n\n{content}\n")
-    return f"已新建笔记：{file_path.relative_to(NOTES_ROOT)}"
+    return f"已新建笔记：{file_path.relative_to(WORK_DIR)}"
 
 
 def tool_append_file(path, content):
@@ -317,7 +460,7 @@ def tool_append_file(path, content):
 
     _write_text(file_path, body)
     action = "追加到" if existed else "新建并写入"
-    return f"已{action}：{file_path.relative_to(NOTES_ROOT)}"
+    return f"已{action}：{file_path.relative_to(WORK_DIR)}"
 
 
 def tool_edit_file(path, old_text, new_text):
@@ -344,7 +487,7 @@ def tool_edit_file(path, old_text, new_text):
     count = text.count(str(old_text))
     if count == 0:
         raise ToolError(
-            f"在 {file_path.relative_to(NOTES_ROOT)} 里找不到这段原文（{_clip(old_text)}）。"
+            f"在 {file_path.relative_to(WORK_DIR)} 里找不到这段原文（{_clip(old_text)}）。"
             f"请先用 read_file 看清原文再改，注意标点和空格要完全一致。"
         )
     if count > 1:
@@ -358,8 +501,39 @@ def tool_edit_file(path, old_text, new_text):
 
     delta = len(new_content) - len(text)
     sign = "+" if delta >= 0 else ""
-    return (f"已修改 {file_path.relative_to(NOTES_ROOT)}："
+    return (f"已修改 {file_path.relative_to(WORK_DIR)}："
             f"把「{_clip(old_text)}」改成「{_clip(new_text)}」（{sign}{delta} 字符）")
+
+
+def file_effect(name, args, work_root):
+    """Verify a completed write using the file, not the tool's prose output."""
+    if name not in {"write_note", "edit_file", "append_file"}:
+        return None
+    root = Path(work_root).resolve()
+    if root != WORK_DIR.resolve():
+        return None
+    if name == "write_note":
+        title = str(args.get("title") or "").strip()
+        if not title:
+            return None
+        relative = re.sub(r'[\\/:*?"<>|]', "_", title) + ".md"
+    else:
+        relative = _normalize_rel(args.get("path") or "")
+    path = (root / relative).resolve()
+    if root not in path.parents or path.suffix.lower() not in ALLOWED_SUFFIXES:
+        return None
+    try:
+        if not path.is_file() or path.stat().st_size > MAX_FILE_BYTES:
+            return None
+        digest = hashlib.sha256(path.read_bytes()).hexdigest()
+    except OSError:
+        return None
+    return {
+        "operation": name,
+        "relative_path": path.relative_to(root).as_posix(),
+        "work_root": root.as_posix().casefold(),
+        "sha256": digest,
+    }
 
 
 # ---------- 花名册：说明书 + 对应的执行函数 ----------
@@ -589,13 +763,15 @@ def _pre_write_guard(name, args):
     return None
 
 
-def run_tool(name, args=None):
+def run_tool(name, args=None, cancel_token=None):
     """执行模型点名的工具，永远返回一段文字，绝不抛异常打断上层流程。
 
     成功 → 工具产出的文字
     失败 → "[工具执行失败] + 人能看懂的原因"，让模型有机会自己换个参数重试
     """
     args = args or {}
+    if cancel_token is not None:
+        cancel_token.raise_if_cancelled()
 
     if name not in REGISTRY:
         available = "、".join(REGISTRY.keys())
@@ -622,7 +798,10 @@ def run_tool(name, args=None):
 
     # 说明：文件类工具本身很快，超时保护留给组件⑤（网络类工具才真正需要）
     try:
-        return REGISTRY[name]["func"](**clean_args)
+        result = REGISTRY[name]["func"](**clean_args)
+        if cancel_token is not None:
+            cancel_token.raise_if_cancelled()
+        return result
     except ToolError as err:
         return f"[工具执行失败] {err}"
     except Exception as err:  # 兜底：任何意外都不许把上层打断

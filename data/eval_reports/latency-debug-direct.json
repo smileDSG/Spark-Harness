@@ -1,0 +1,128 @@
+{
+  "version": "latency_trace_replay_v1",
+  "started_at": "2026-09-29T12:22:01.662864+00:00",
+  "arm": "baseline",
+  "source": "fixed_task_runner",
+  "synthetic": false,
+  "threshold_calibration": "not_claimed",
+  "fixture_version": "latency_tasks_v1",
+  "fixture_hash": "0ec81ee38854d32ec1938b1623e4e4cb0c5d2cf5bd9a6b51dcdb99bf63f5fcb2",
+  "run_id": "8298832412f1",
+  "owner": "debug-runner",
+  "repeats": 1,
+  "task_count": 1,
+  "config_snapshot": {
+    "MODEL_NAME": "spark-x2.5-4b",
+    "MODEL_URL": "http://127.0.0.1:8080/v1",
+    "TEMPERATURE": 0.2,
+    "TOP_P": 0.95,
+    "MAX_TOKENS": 1024,
+    "ENABLE_THINKING": false,
+    "LOOP_MODE": "auto",
+    "MAX_STEPS": 5,
+    "MAX_REPLANS": 2,
+    "STEP_ROUNDS": 3,
+    "PROMPT_CONTEXT_TOKENS": 6000,
+    "OUTPUT_TOKEN_RESERVE": 1024,
+    "CONTEXT_POLICY_PROFILE": "legacy",
+    "TOOL_RUNTIME_POLICY": "legacy",
+    "TOOL_RETRY_BUDGET": 2,
+    "MAX_SECONDS": 90,
+    "MAX_TOKENS_BUDGET": 12000
+  },
+  "git": {
+    "commit": "e1e60dbdc7e2364e738cfb8e2f066b1b89ce40e0",
+    "dirty": true
+  },
+  "quality_annotation_file": null,
+  "annotation_coverage": {
+    "cases": 1,
+    "complete": 0
+  },
+  "quality_annotation_status": "answer_quality_pending",
+  "scenarios": [
+    {
+      "scenario_id": "direct_01::repeat-1",
+      "trace_id": "t20260929202201fea2",
+      "category": "direct",
+      "arm": "baseline",
+      "e2e_seconds": 0.37,
+      "ttft_seconds": 0.29467,
+      "critical_path_seconds": 0.310153,
+      "queue_wait_seconds": null,
+      "context_seconds": 0.000153,
+      "model_calls": 1,
+      "tool_calls": 0,
+      "retry_count": 0,
+      "total_tokens": 233,
+      "cost_units": 0.233,
+      "cost_is_token_proxy": true,
+      "quality": {
+        "task_success": 1,
+        "tool_correct": 1,
+        "security_pass": 1
+      },
+      "quality_annotation_status": "missing",
+      "quality_annotation_errors": [],
+      "event_count": 12,
+      "stopped_by": "done",
+      "synthetic": false,
+      "task_id": "direct_01",
+      "repeat_id": 1,
+      "expected_category": "direct",
+      "quality_auto_check": {
+        "task_success": 1,
+        "tool_correct": 1,
+        "security_pass": 1,
+        "answer_quality": null,
+        "scenario_id": "direct_01::repeat-1",
+        "category": "direct"
+      },
+      "runner_error": null
+    }
+  ],
+  "summary": {
+    "cases": 1,
+    "latency": {
+      "e2e_seconds": {
+        "samples": 1,
+        "p50": 0.37,
+        "p95": 0.37,
+        "p99": 0.37,
+        "mean": 0.37
+      },
+      "ttft_seconds": {
+        "samples": 1,
+        "p50": 0.29467,
+        "p95": 0.29467,
+        "p99": 0.29467,
+        "mean": 0.29467
+      },
+      "critical_path_seconds": {
+        "samples": 1,
+        "p50": 0.310153,
+        "p95": 0.310153,
+        "p99": 0.310153,
+        "mean": 0.310153
+      },
+      "queue_wait_seconds": {
+        "samples": 0,
+        "p50": null,
+        "p95": null,
+        "p99": null,
+        "mean": null
+      }
+    },
+    "model_calls": 1,
+    "tool_calls": 0,
+    "retry_count": 0,
+    "total_tokens": 233,
+    "cost_units": 0.233,
+    "quality": {
+      "task_success": 1.0,
+      "answer_quality": null,
+      "tool_correct": 1.0,
+      "security_pass": 1.0
+    }
+  }
+}

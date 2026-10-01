@@ -57,6 +57,15 @@ CARRY_CHARS = int(_get("CARRY_CHARS", "300"))
 # 组件② 工具层用：笔记根目录（相对本项目目录；工具只能在这个目录内活动）
 NOTES_ROOT = _get("NOTES_ROOT", "notes")
 
+# 访问根：手机端可浏览/读/下载/上传的范围，支持配置多个（英文逗号分隔）。
+# 例：ACCESS_ROOT=C:/,D:/,E:/  或  ACCESS_ROOT=~/work,E:/
+# 支持绝对路径或 home 简写（如 ~/）。留空 = 不启用全盘访问，访问根退回笔记根，行为与旧版一致。
+ACCESS_ROOTS = [
+    Path(part.strip()).expanduser().resolve()
+    for part in _get("ACCESS_ROOT", "").split(",")
+    if part.strip()
+]
+
 # 组件④ 会话状态用：SQLite 库文件位置 + 回放历史时取最近几轮
 DB_PATH = _get("DB_PATH", "data/assistant.db")
 HISTORY_TURNS = int(_get("HISTORY_TURNS", "6"))
@@ -67,7 +76,24 @@ HISTORY_REPLAY_CHARS = int(_get("HISTORY_REPLAY_CHARS", "1600"))
 # 组件⑤ 兜底与限流用：单次请求总时长 / token 预算 / 排队等待上限
 MAX_SECONDS = int(_get("MAX_SECONDS", "90"))
 MAX_TOKENS_BUDGET = int(_get("MAX_TOKENS_BUDGET", "12000"))
+PROMPT_CONTEXT_TOKENS = int(_get("PROMPT_CONTEXT_TOKENS", "6000"))
+OUTPUT_TOKEN_RESERVE = int(_get("OUTPUT_TOKEN_RESERVE", str(MAX_TOKENS)))
+# legacy 保持现有预算；显式设为 3k/4k/6k 时启用安全余量策略档位。
+CONTEXT_POLICY_PROFILE = _get("CONTEXT_POLICY_PROFILE", "legacy").strip().lower()
+CONTEXT_SAFETY_MARGIN = int(_get("CONTEXT_SAFETY_MARGIN", "0"))
+TOKENIZER_BACKEND = _get("TOKENIZER_BACKEND", "heuristic").strip().lower()
+TOKENIZER_MODEL = _get("TOKENIZER_MODEL", MODEL_NAME)
+TOOL_RESULT_TOKEN_BUDGET = int(_get("TOOL_RESULT_TOKEN_BUDGET", "900"))
+TOOL_RUNTIME_POLICY = _get("TOOL_RUNTIME_POLICY", "legacy").strip().lower()
+TOOL_RETRY_BUDGET = int(_get("TOOL_RETRY_BUDGET", "2"))
 QUEUE_WAIT_SECONDS = int(_get("QUEUE_WAIT_SECONDS", "30"))
+
+# Trace 保留：低流量本地模式默认全量采样；异常和慢请求保留更久。
+TRACE_RETENTION_DAYS = int(_get("TRACE_RETENTION_DAYS", "30"))
+TRACE_ERROR_RETENTION_DAYS = int(_get("TRACE_ERROR_RETENTION_DAYS", "90"))
+TRACE_SLOW_RETENTION_DAYS = int(_get("TRACE_SLOW_RETENTION_DAYS", "90"))
+TRACE_IMPORTANT_RETENTION_DAYS = int(_get("TRACE_IMPORTANT_RETENTION_DAYS", "180"))
+TRACE_SLOW_SECONDS = float(_get("TRACE_SLOW_SECONDS", "30"))
 
 # 组件⑦ 账号与邀请码用
 # 账号单独一个库文件：和聊天记录分开，一个坏了不影响另一个
@@ -102,6 +128,13 @@ def show():
     print("  会话库文件 :", DB_PATH, "| 回放历史轮数:", HISTORY_TURNS)
     print("  预算(秒/次) :", MAX_SECONDS, "| 预算(tokens/次):", MAX_TOKENS_BUDGET,
           "| 排队上限(秒):", QUEUE_WAIT_SECONDS)
+    print("  Trace 保留   :", TRACE_RETENTION_DAYS, "天 | 异常/慢:",
+          TRACE_ERROR_RETENTION_DAYS, "/", TRACE_SLOW_RETENTION_DAYS,
+          "天 | 慢阈值:", TRACE_SLOW_SECONDS, "秒")
+    print("  上下文预算  :", PROMPT_CONTEXT_TOKENS, "| 输出预留:", OUTPUT_TOKEN_RESERVE,
+          "| 策略档位:", CONTEXT_POLICY_PROFILE,
+          "| 安全余量:", CONTEXT_SAFETY_MARGIN,
+          "| 工具结果预算:", TOOL_RESULT_TOKEN_BUDGET)
     print("  账号库文件 :", AUTH_DB_PATH, "| 强制登录:", "开" if AUTH_REQUIRED else "关",
           "| token 天数:", TOKEN_DAYS)
     print("  局域网访问 :", "开" if LAN else "关")

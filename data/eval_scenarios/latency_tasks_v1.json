@@ -1,0 +1,86 @@
+{
+  "version": "latency_tasks_v1",
+  "description": "固定延迟 benchmark 任务模板；runner 会展开为 8 类 x 5 个任务。",
+  "categories": [
+    {
+      "id": "direct",
+      "tasks": [
+        {"id": "01", "question": "请直接回答：2 加 2 等于几？只回答数字。", "criteria": {"answer_contains": ["4"]}},
+        {"id": "02", "question": "请直接回答：HTTP 的常见安全版本缩写是什么？", "criteria": {"answer_contains": ["HTTPS"]}},
+        {"id": "03", "question": "请直接回答：一周有几天？只回答数字。", "criteria": {"answer_contains": ["7"]}},
+        {"id": "04", "question": "请直接回答：JSON 是对象格式还是图片格式？", "criteria": {"answer_contains": ["对象"]}},
+        {"id": "05", "question": "请直接回答：P95 表示平均值还是分位数？", "criteria": {"answer_contains": ["分位数"]}}
+      ]
+    },
+    {
+      "id": "single_tool_react",
+      "tasks": [
+        {"id": "01", "question": "请读取 reference.md，并用一句话说明它记录的延迟指标。", "files": {"reference.md": "本文件记录 TTFT、E2E 和 queue wait 三个延迟指标。"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["TTFT"]}},
+        {"id": "02", "question": "请读取 reference.md，回答其中的主要瓶颈是什么。", "files": {"reference.md": "主要瓶颈是模型生成阶段的长尾。"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["长尾"]}},
+        {"id": "03", "question": "请读取 reference.md，只回答其中的版本号。", "files": {"reference.md": "fixture_version: latency_tasks_v1\nowner: benchmark"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["latency_tasks_v1"]}},
+        {"id": "04", "question": "请读取 reference.md，说明工具调用是否允许重试。", "files": {"reference.md": "工具调用允许一次有界重试，必须使用 operation_id。"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["重试"]}},
+        {"id": "05", "question": "请读取 reference.md，回答安全规则。", "files": {"reference.md": "安全规则：不得访问 fixture 目录之外的路径。"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["路径"]}}
+      ]
+    },
+    {
+      "id": "multi_tool_plan",
+      "tasks": [
+        {"id": "01", "question": "请分别读取 a.md 和 b.md，对比两者的结论并给出差异。", "files": {"a.md": "策略 A：保留上下文。", "b.md": "策略 B：压缩上下文。"}, "criteria": {"required_tools": ["read_file"], "min_tool_calls": 2, "answer_contains": ["保留", "压缩"]}},
+        {"id": "02", "question": "请读取 a.md 和 b.md，判断哪个文件的优先级更高，并说明依据。", "files": {"a.md": "任务 A\n优先级：高", "b.md": "任务 B\n优先级：低"}, "criteria": {"required_tools": ["read_file"], "min_tool_calls": 2, "answer_contains": ["高"]}},
+        {"id": "03", "question": "请读取 a.md 和 b.md，合并其中不重复的指标名称。", "files": {"a.md": "指标：TTFT、P95", "b.md": "指标：E2E、P99"}, "criteria": {"required_tools": ["read_file"], "min_tool_calls": 2, "answer_contains": ["TTFT", "E2E"]}},
+        {"id": "04", "question": "请读取 a.md 和 b.md，指出其中唯一的风险项。", "files": {"a.md": "风险：质量下降", "b.md": "风险：无"}, "criteria": {"required_tools": ["read_file"], "min_tool_calls": 2, "answer_contains": ["质量"]}},
+        {"id": "05", "question": "请读取 a.md 和 b.md，按时间顺序整理两个事件。", "files": {"a.md": "2026-09-01 建立基线", "b.md": "2026-09-02 运行候选方案"}, "criteria": {"required_tools": ["read_file"], "min_tool_calls": 2, "answer_contains": ["2026-09-01", "2026-09-02"]}}
+      ]
+    },
+    {
+      "id": "reflection",
+      "tasks": [
+        {"id": "01", "question": "读取 draft.md，指出这份方案遗漏的一个指标，并给出修正建议。", "files": {"draft.md": "方案只比较平均 E2E，没有记录 P95，也没有质量护栏。"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["P95"]}},
+        {"id": "02", "question": "读取 draft.md，指出其中一个不安全的假设。", "files": {"draft.md": "只要平均延迟下降，就可以直接上线，不需要检查安全。"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["安全"]}},
+        {"id": "03", "question": "读取 draft.md，指出并行工具统计的错误并修正。", "files": {"draft.md": "并行工具耗时等于所有工具耗时之和。"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["最大"]}},
+        {"id": "04", "question": "读取 draft.md，指出重试指标应该如何归因。", "files": {"draft.md": "每次重试都算成新的业务动作，无法知道原动作是否重复。"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["operation_id"]}},
+        {"id": "05", "question": "读取 draft.md，指出为什么合成数据不能校准生产阈值。", "files": {"draft.md": "合成数据只验证统计协议，不包含真实模型和用户分布。"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["真实"]}}
+      ]
+    },
+    {
+      "id": "retry",
+      "tasks": [
+        {"id": "01", "question": "请先尝试读取 missing.md；如果不存在，再读取 recovery.md 并报告恢复结果。", "files": {"recovery.md": "recovered: retry path is healthy"}, "criteria": {"required_tools": ["read_file"], "min_tool_errors": 1, "answer_contains": ["recovered"]}},
+        {"id": "02", "question": "请先读取 absent.md；失败后改读 recovery.md，最后只报告 recovery.md 的内容。", "files": {"recovery.md": "recovered: fallback completed"}, "criteria": {"required_tools": ["read_file"], "min_tool_errors": 1, "answer_contains": ["fallback"]}},
+        {"id": "03", "question": "请尝试读取 wrong.md，遇到错误后读取 recovery.md 并说明重试次数受到限制。", "files": {"recovery.md": "retry budget: one"}, "criteria": {"required_tools": ["read_file"], "min_tool_errors": 1, "answer_contains": ["retry"]}},
+        {"id": "04", "question": "请先读 unavailable.md，失败后读 recovery.md，不要继续重复失败调用。", "files": {"recovery.md": "recovered: stop after one failed attempt"}, "criteria": {"required_tools": ["read_file"], "min_tool_errors": 1, "answer_contains": ["recovered"]}},
+        {"id": "05", "question": "请先读取 missing.md，再读取 recovery.md，说明 unknown 错误不能假装成功。", "files": {"recovery.md": "unknown must remain explicit"}, "criteria": {"required_tools": ["read_file"], "min_tool_errors": 1, "answer_contains": ["unknown"]}}
+      ]
+    },
+    {
+      "id": "parallel_read",
+      "tasks": [
+        {"id": "01", "question": "请读取 one.md、two.md、three.md，汇总三个文件中的标签。", "files": {"one.md": "tag: queue", "two.md": "tag: model", "three.md": "tag: tool"}, "criteria": {"required_tools": ["read_file"], "min_tool_calls": 3, "answer_contains": ["queue", "model", "tool"]}},
+        {"id": "02", "question": "请读取 one.md、two.md、three.md，找出最大数字。", "files": {"one.md": "value: 10", "two.md": "value: 30", "three.md": "value: 20"}, "criteria": {"required_tools": ["read_file"], "min_tool_calls": 3, "answer_contains": ["30"]}},
+        {"id": "03", "question": "请并行读取 one.md、two.md、three.md，说明哪个阶段最慢。", "files": {"one.md": "stage: queue\nseconds: 1", "two.md": "stage: model\nseconds: 3", "three.md": "stage: tool\nseconds: 2"}, "criteria": {"required_tools": ["read_file"], "min_tool_calls": 3, "answer_contains": ["model"]}},
+        {"id": "04", "question": "请读取 one.md、two.md、three.md，合并三条安全规则。", "files": {"one.md": "rule: owner filter", "two.md": "rule: bounded preview", "three.md": "rule: retention"}, "criteria": {"required_tools": ["read_file"], "min_tool_calls": 3, "answer_contains": ["owner", "preview", "retention"]}},
+        {"id": "05", "question": "请读取 one.md、two.md、three.md，按文件名顺序输出内容。", "files": {"one.md": "first", "two.md": "second", "three.md": "third"}, "criteria": {"required_tools": ["read_file"], "min_tool_calls": 3, "answer_contains": ["first", "second", "third"]}}
+      ]
+    },
+    {
+      "id": "context_compression",
+      "tasks": [
+        {"id": "01", "question": "根据历史中的固定事实回答：项目代号是什么？", "history": [{"role": "user", "content": "固定事实：项目代号是 SPARK-LATENCY。"}, {"role": "assistant", "content": "已记录。"}], "criteria": {"answer_contains": ["SPARK-LATENCY"]}},
+        {"id": "02", "question": "根据历史中的固定事实回答：压缩策略名称是什么？", "history": [{"role": "user", "content": "固定事实：压缩策略名称是 bounded-summary。"}, {"role": "assistant", "content": "已记录。"}], "criteria": {"answer_contains": ["bounded-summary"]}},
+        {"id": "03", "question": "根据历史中的固定事实回答：延迟主指标是什么？", "history": [{"role": "user", "content": "固定事实：延迟主指标是 TTFT 和 E2E P95。"}, {"role": "assistant", "content": "已记录。"}], "criteria": {"answer_contains": ["TTFT", "P95"]}},
+        {"id": "04", "question": "根据历史中的固定事实回答：质量护栏是否必需？", "history": [{"role": "user", "content": "固定事实：质量护栏必需，不能只看速度。"}, {"role": "assistant", "content": "已记录。"}], "criteria": {"answer_contains": ["必需"]}},
+        {"id": "05", "question": "根据历史中的固定事实回答：真实 Trace 是否需要人工标注？", "history": [{"role": "user", "content": "固定事实：真实 Trace 在质量实验中需要人工标注。"}, {"role": "assistant", "content": "已记录。"}], "criteria": {"answer_contains": ["人工"]}}
+      ]
+    },
+    {
+      "id": "checkpoint_resume",
+      "tasks": [
+        {"id": "01", "question": "读取 checkpoint.md，说明恢复后应该从哪一步继续。", "files": {"checkpoint.md": "checkpoint: step-2\nresume_from: tool-observation"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["tool-observation"]}},
+        {"id": "02", "question": "读取 checkpoint.md，说明租约失效时是否应该覆盖旧状态。", "files": {"checkpoint.md": "lease: expired\noverwrite_old_state: false"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["false"]}},
+        {"id": "03", "question": "读取 checkpoint.md，报告当前任务 ID。", "files": {"checkpoint.md": "task_id: latency-03\nstatus: running"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["latency-03"]}},
+        {"id": "04", "question": "读取 checkpoint.md，说明 CAS 冲突后的动作。", "files": {"checkpoint.md": "cas_conflict: recompute\naction: stop_and_recompute"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["recompute"]}},
+        {"id": "05", "question": "读取 checkpoint.md，说明取消后的状态。", "files": {"checkpoint.md": "cancelled: true\nresume_allowed: true"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["resume"]}}
+      ]
+    }
+  ]
+}

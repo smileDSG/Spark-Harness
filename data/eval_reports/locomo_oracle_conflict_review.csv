@@ -1,0 +1,25 @@
+sample_id,question_index,source_status,review_note
+conv-41,129,unsupported,Question asks John but cited opinion is Maria's
+conv-42,12,unsupported,Allergies do not establish asthma
+conv-49,25,supported,Two years before August 2023 implies 2021
+conv-48,71,supported,Last week relative to September 3 reaches late August
+conv-43,48,supported,Injury during week of November 16 fits around that date
+conv-44,21,supported,All three class types occur in cited turns
+conv-49,68,supported,Yesterday relative to December 5 is December 4
+conv-48,70,partial,Friend's absence suggests but does not establish death
+conv-43,27,supported,Twenty-five minute work and five minute break describes Pomodoro
+conv-41,1,supported,Yesterday relative to December 22 is December 21
+conv-49,71,supported,Last week from December 26 overlaps Christmas season
+conv-44,119,unsupported,Specific stuffed-animal image is absent from text adapter
+conv-47,31,conflict,Departure July 11 and return July 20 cannot total nineteen days
+conv-50,68,supported,Last week from November 2 falls in late October
+conv-43,47,supported,Last week from October 2 falls in late September
+conv-48,27,supported,Last summer from February 2023 refers to summer 2022
+conv-48,46,supported,Started February and finished in May is about four months
+conv-50,10,supported,Last week is the week before May 16
+conv-43,20,unsupported,Seattle is mentioned as a future game venue but prior stay is not established
+conv-41,20,supported,Last year from April 2023 is 2022
+conv-42,26,supported,Last week is the week before June 3
+conv-41,45,unsupported,US goals do not prove unwillingness to move abroad
+conv-47,47,supported,Yesterday relative to September 4 is September 3
+conv-41,146,supported,Not making an impact is equivalent to the gold answer

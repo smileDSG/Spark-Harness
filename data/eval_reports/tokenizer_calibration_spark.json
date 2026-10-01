@@ -1,0 +1,145 @@
+{
+  "started_at": "2026-09-28T14:35:09.479987+00:00",
+  "model": "spark-x2.5-4b",
+  "tokenizer": {
+    "backend": "heuristic",
+    "model": "spark-x2.5-4b",
+    "exact": false,
+    "fallback_reason": ""
+  },
+  "rows": [
+    {
+      "label": "short_zh",
+      "category": "plain",
+      "estimated_prompt_tokens": 38,
+      "prompt_tokens": 34,
+      "completion_tokens": 2,
+      "total_tokens": 36,
+      "answer_preview": "OK"
+    },
+    {
+      "label": "english",
+      "category": "plain",
+      "estimated_prompt_tokens": 40,
+      "prompt_tokens": 34,
+      "completion_tokens": 2,
+      "total_tokens": 36,
+      "answer_preview": "OK"
+    },
+    {
+      "label": "json",
+      "category": "plain",
+      "estimated_prompt_tokens": 45,
+      "prompt_tokens": 43,
+      "completion_tokens": 2,
+      "total_tokens": 45,
+      "answer_preview": "OK"
+    },
+    {
+      "label": "code",
+      "category": "plain",
+      "estimated_prompt_tokens": 46,
+      "prompt_tokens": 44,
+      "completion_tokens": 2,
+      "total_tokens": 46,
+      "answer_preview": "OK"
+    },
+    {
+      "label": "long_zh",
+      "category": "plain",
+      "estimated_prompt_tokens": 2122,
+      "prompt_tokens": 1315,
+      "completion_tokens": 2,
+      "total_tokens": 1317,
+      "answer_preview": "OK"
+    },
+    {
+      "label": "long_code",
+      "category": "plain",
+      "estimated_prompt_tokens": 1840,
+      "prompt_tokens": 1836,
+      "completion_tokens": 2,
+      "total_tokens": 1838,
+      "answer_preview": "OK"
+    },
+    {
+      "label": "context_pack",
+      "category": "context_pack",
+      "estimated_prompt_tokens": 1694,
+      "prompt_tokens": 1037,
+      "completion_tokens": 12,
+      "total_tokens": 1049,
+      "answer_preview": "已记录失败与成功证据，符合验收标准。"
+    },
+    {
+      "label": "tool_chain",
+      "category": "tool_chain",
+      "estimated_prompt_tokens": 634,
+      "prompt_tokens": 397,
+      "completion_tokens": 2,
+      "total_tokens": 399,
+      "answer_preview": "OK"
+    },
+    {
+      "label": "plan_steps",
+      "category": "plan",
+      "estimated_prompt_tokens": 136,
+      "prompt_tokens": 109,
+      "completion_tokens": 2,
+      "total_tokens": 111,
+      "answer_preview": "OK"
+    }
+  ],
+  "summary": {
+    "samples": 9,
+    "stats": {
+      "samples": 9,
+      "p50": 6,
+      "p95": 807,
+      "mean": 194.0
+    },
+    "missing_usage": 0,
+    "categories": {
+      "plain": {
+        "samples": 6,
+        "stats": {
+          "samples": 6,
+          "p50": 4,
+          "p95": 807,
+          "mean": 137.5
+        },
+        "missing_usage": 0
+      },
+      "context_pack": {
+        "samples": 1,
+        "stats": {
+          "samples": 1,
+          "p50": 657,
+          "p95": 657,
+          "mean": 657.0
+        },
+        "missing_usage": 0
+      },
+      "tool_chain": {
+        "samples": 1,
+        "stats": {
+          "samples": 1,
+          "p50": 237,
+          "p95": 237,
+          "mean": 237.0
+        },
+        "missing_usage": 0
+      },
+      "plan": {
+        "samples": 1,
+        "stats": {
+          "samples": 1,
+          "p50": 27,
+          "p95": 27,
+          "mean": 27.0
+        },
+        "missing_usage": 0
+      }
+    }
+  }
+}

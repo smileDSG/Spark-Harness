@@ -1,0 +1,6 @@
+sample_id,question_index,arm,auto_grade,source_checked_grade,reason
+conv-26,12,baseline,correct,partial,Answer says ten years ago but incorrectly equates that with 2023
+conv-30,0,baseline,wrong,correct,Answer explicitly says the job loss was January 19 and January 20 was the conversation date
+conv-30,0,candidate,wrong,correct,Answer explicitly says the job loss was January 19 and January 20 was the conversation date
+conv-30,16,candidate,wrong,correct,Answer says April 24 and source on April 25 says yesterday
+conv-30,19,candidate,wrong,correct,Answer ends with May 10 and source on May 11 says yesterday
