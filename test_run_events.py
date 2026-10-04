@@ -79,6 +79,43 @@ def test_model_call_keeps_latency_metadata_without_legacy_sse_event():
     assert legacy_events == []
 
 
+def test_skill_rag_citation_are_standard_events_with_legacy_projection():
+    """Wave 5：Skill / RAG / Citation 三类结构化事件进入标准事件流并有旧 SSE 出口。"""
+    legacy_events = []
+    sink = EventSink(run_id="run-wave5", trace_id="trace-wave5", emit=legacy_events.append)
+
+    skill_event = sink.emit("skill_invoked", skill_id="note-research", version="2")
+    rag_event = sink.emit(
+        "rag_retrieved",
+        query="怎么插入图片",
+        hit_count=1,
+        hits=[{"path": "notes/图片.md", "line": 3, "end_line": 5,
+               "heading": "插图", "score": 1.23}],
+    )
+    citation_event = sink.emit(
+        "citation_emitted",
+        path="notes/图片.md", line=3, end_line=5, heading="插图", score=1.23,
+    )
+
+    assert [e.type for e in sink.events()] == [
+        "skill_invoked", "rag_retrieved", "citation_emitted",
+    ]
+    assert [e.sequence for e in sink.events()] == [1, 2, 3]
+    assert skill_event.payload == {"skill_id": "note-research", "version": "2"}
+    assert rag_event.payload["hit_count"] == 1
+    assert rag_event.payload["hits"][0]["path"] == "notes/图片.md"
+    assert citation_event.payload["line"] == 3
+    # 旧 SSE 出口拿到可识别的兼容字典
+    assert legacy_events == [
+        {"type": "skill", "id": "note-research", "version": "2"},
+        {"type": "rag", "query": "怎么插入图片", "hit_count": 1,
+         "hits": [{"path": "notes/图片.md", "line": 3, "end_line": 5,
+                   "heading": "插图", "score": 1.23}]},
+        {"type": "citation", "path": "notes/图片.md", "line": 3, "end_line": 5,
+         "heading": "插图", "score": 1.23},
+    ]
+
+
 def test_phase_change_is_a_standard_event_with_legacy_projection():
     legacy_events = []
     sink = EventSink(run_id="run-phase", trace_id="trace-phase", emit=legacy_events.append)

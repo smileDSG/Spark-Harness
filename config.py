@@ -57,6 +57,10 @@ CARRY_CHARS = int(_get("CARRY_CHARS", "300"))
 # 组件② 工具层用：笔记根目录（相对本项目目录；工具只能在这个目录内活动）
 NOTES_ROOT = _get("NOTES_ROOT", "notes")
 
+# 组件② RAG 检索层用：知识库索引根（默认复用笔记根）与索引库文件位置。
+RAG_ROOT = _get("RAG_ROOT", NOTES_ROOT)
+RAG_DB_PATH = _get("RAG_DB_PATH", "data/rag.db")
+
 # 访问根：手机端可浏览/读/下载/上传的范围，支持配置多个（英文逗号分隔）。
 # 例：ACCESS_ROOT=C:/,D:/,E:/  或  ACCESS_ROOT=~/work,E:/
 # 支持绝对路径或 home 简写（如 ~/）。留空 = 不启用全盘访问，访问根退回笔记根，行为与旧版一致。
@@ -65,6 +69,23 @@ ACCESS_ROOTS = [
     for part in _get("ACCESS_ROOT", "").split(",")
     if part.strip()
 ]
+
+# 组件② 技能包用：已安装技能放哪（相对本项目目录）。
+# 一个技能 = 一个子目录，里面一份 SKILL.md；内置技能仍写在 tools.py 里，不占这里。
+SKILLS_ROOT = _get("SKILLS_ROOT", "skills")
+
+# 专家层（专家 = 人设 + 启用的技能集 + 模型档位 + 轮次预算；Phase 1 最小实现）。
+# 不传 expert 时用的默认专家；缺省回退现有单一人设「笔记管家」。
+EXPERTS_ROOT = _get("EXPERTS_ROOT", "experts")
+DEFAULT_EXPERT = _get("DEFAULT_EXPERT", "notes-butler")
+
+# 组件⑧ 连接器用：外部能力源放哪（相对本项目目录）。
+# 只有 CONNECTORS_ROOT/<id>/connector.py 且 <id> 在 ENABLED_CONNECTORS 才加载。
+# 空 ENABLED_CONNECTORS = 不加载任何连接器（安全默认）。
+CONNECTORS_ROOT = _get("CONNECTORS_ROOT", "connectors")
+ENABLED_CONNECTORS = _get("ENABLED_CONNECTORS", "")
+# shell 连接器的默认工作根（相对项目目录，留空=项目根）；命令 cwd 不得越出此范围。
+SHELL_WORK_DIR = _get("SHELL_WORK_DIR", "")
 
 # 组件④ 会话状态用：SQLite 库文件位置 + 回放历史时取最近几轮
 DB_PATH = _get("DB_PATH", "data/assistant.db")
@@ -125,6 +146,7 @@ def show():
           "| 重规划上限:", MAX_REPLANS, "| 单步轮数:", STEP_ROUNDS)
     print("  经验记忆   :", "开" if REFLEXION_ON else "关")
     print("  笔记根目录 :", NOTES_ROOT)
+    print("  技能目录   :", SKILLS_ROOT)
     print("  会话库文件 :", DB_PATH, "| 回放历史轮数:", HISTORY_TURNS)
     print("  预算(秒/次) :", MAX_SECONDS, "| 预算(tokens/次):", MAX_TOKENS_BUDGET,
           "| 排队上限(秒):", QUEUE_WAIT_SECONDS)

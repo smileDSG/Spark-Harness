@@ -1,11 +1,17 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AuthUser,
+  ExpertInfo,
+  SkillInfo,
+  fetchExperts,
   fetchSessionMessages,
+  fetchSkills,
   getWorkRoot,
   sendAgentStream,
 } from "../api";
-import type { ChatMessage, StreamEvent } from "../types";
+import type { ChatMessage, RunTrace, StreamEvent } from "../types";
+import { expertHint, skillHint, skillLabel } from "../labels";
+import { EMPTY_TRACE, reduceTrace, RunTracePanel } from "./RunTracePanel";
 
 const SESSION_KEY = "spark_mobile_session";
 
@@ -27,7 +33,7 @@ function PinIcon() {
  * 移动端对话页 —— 手机下发任务、电脑上的 agent 执行。
  *
  * 它本身不含任何执行逻辑：把用户输入交给 sendAgentStream，
- * 后端在电脑上跑 agent_loop（工具受【任务点】约束），结果用 SSE 推回来。
+ * 后端在电脑上跑 agent_loop（工具受【处理范围】约束），结果用 SSE 推回来。
  * 事件契约与桌面端 Workspace 完全一致，这里只是把展示做成单栏手机版。
  *
  * 会话 id 存 localStorage：刷新或切去文件页再回来，续的还是同一个会话。
@@ -35,6 +41,9 @@ function PinIcon() {
 export default function MobileChat({ user, onLogout }: Props) {
   const [messages, setMessages] = useState<ChatMessage[]>([]);
   const [live, setLive] = useState<{ status: string; text: string } | null>(null);
+  // Wave 5 子项4：运行过程观测（技能/引用行号/工具状态/审批/未完成项）。
+  // 只收结构化观测字段，内部 Prompt 不会进入这里，也不会被渲染。
+  const [trace, setTrace] = useState<RunTrace>(EMPTY_TRACE);
   const [thinking, setThinking] = useState(false);
   const [input, setInput] = useState("");
   const [sessionId, setSessionId] = useState<string | null>(() =>
@@ -44,6 +53,12 @@ export default function MobileChat({ user, onLogout }: Props) {
   const [pendingRunId, setPendingRunId] = useState<string | null>(null);
   const [workRoot, setWorkRoot] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // 技能：和桌面端同一套清单（内置 + 后装的技能包），选中后随指令一起发给后端
+  const [skills, setSkills] = useState<SkillInfo[]>([]);
+  const [skillId, setSkillId] = useState<string | null>(null);
+  // 专家：和桌面端同一套清单；选中后由专家统管人设/技能（null = 默认专家）
+  const [experts, setExperts] = useState<ExpertInfo[]>([]);
+  const [expertId, setExpertId] = useState<string | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const refreshWorkRoot = useCallback(() => {
@@ -52,12 +67,35 @@ export default function MobileChat({ user, onLogout }: Props) {
       .catch(() => setWorkRoot(""));
   }, []);
 
+  const refreshSkills = useCallback(() => {
+    fetchSkills()
+      .then((data) => {
+        setSkills(data.skills);
+        // 选中的技能被卸载了就退回默认，避免发一个后端不认识的 id
+        setSkillId((cur) => (cur && data.skills.some((s) => s.id === cur) ? cur : data.default));
+      })
+      .catch(() => setSkills([]));
+  }, []);
+
+  const refreshExperts = useCallback(() => {
+    fetchExperts()
+      .then((data) => setExperts(data.experts))
+      .catch(() => setExperts([]));
+  }, []);
+
   useEffect(() => {
     refreshWorkRoot();
-    // 从文件页切回对话页时，任务点可能刚改过，重新取一次
-    window.addEventListener("focus", refreshWorkRoot);
-    return () => window.removeEventListener("focus", refreshWorkRoot);
-  }, [refreshWorkRoot]);
+    refreshSkills();
+    refreshExperts();
+    // 从文件页 / 技能页切回对话页时，处理范围和技能列表可能刚改过，重新取一次
+    const onFocus = () => {
+      refreshWorkRoot();
+      refreshSkills();
+      refreshExperts();
+    };
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, [refreshWorkRoot, refreshSkills, refreshExperts]);
 
   useEffect(() => {
     const sid = localStorage.getItem(SESSION_KEY);
@@ -111,13 +149,16 @@ export default function MobileChat({ user, onLogout }: Props) {
     setError(null);
     setMessages((prev) => [...prev, { role: "user", content: text }]);
     setThinking(true);
+    setTrace(EMPTY_TRACE);          // 新一轮重置过程面板
     setLive({ status: "正在连接…", text: "" });
     try {
       await sendAgentStream(
         text,
         sessionId,
-        null,
+        expertId ? null : skillId,
         (e) => {
+          // 先把结构化观测事件收进过程面板（skill/rag/citation/tool/ask）。
+          setTrace((prev) => reduceTrace(prev, e));
           if (e.type === "session") {
             setSessionId(String(e.session_id));
             localStorage.setItem(SESSION_KEY, String(e.session_id));
@@ -193,12 +234,12 @@ export default function MobileChat({ user, onLogout }: Props) {
       <header className="mchat-head">
         <button
           className="mchat-head-btn"
-          onClick={() => (window.location.hash = "#/mobile/files")}
+          onClick={() => (window.location.hash = "#/files")}
         >
           文件
         </button>
         <div className="mchat-title">
-          Spark 管家<small>（{user.username}）</small>
+          Spark 助手<small>（{user.username}）</small>
         </div>
         <button className="mchat-head-btn" onClick={newChat}>
           新对话
@@ -210,25 +251,25 @@ export default function MobileChat({ user, onLogout }: Props) {
 
       <div className="mfiles-workroot">
         <span className="mfiles-workroot-label">
-          <PinIcon /> 任务点
+          <PinIcon /> 处理范围
         </span>
         <span className="mfiles-workroot-value">
-          {workRoot ? `agent 将只在「${workRoot}」内改动` : "未设置（agent 默认只动笔记目录）"}
+          {workRoot ? `只会在「${workRoot}」里改动` : "未设置（默认只动你的笔记）"}
         </span>
       </div>
 
       <div className="mchat-scroll" ref={scrollRef}>
         {messages.length === 0 && !live && (
           <div className="mchat-welcome">
-            <h3>让电脑上的 agent 干活</h3>
+            <h3>让电脑上的助手干活</h3>
             <p>
-              先在「文件」里选一个目录设为任务点，
+              先在「文件」里选一个文件夹作为处理范围，
               <br />
               再回到这里下指令。
             </p>
             <div className="mchat-hints">
-              <span>列出当前目录里的文件</span>
-              <span>把这个项目的标题改一下</span>
+              <span>看看这个文件夹里有什么</span>
+              <span>把这个文件夹里的笔记整理一下</span>
             </div>
           </div>
         )}
@@ -269,15 +310,65 @@ export default function MobileChat({ user, onLogout }: Props) {
             </div>
           </div>
         )}
+
+        {/* Wave 5 子项4：过程观测面板（技能/引用/工具/审批/未完成项，不含内部 Prompt） */}
+        <RunTracePanel trace={trace} />
       </div>
 
       {error && <div className="error-banner">{error}</div>}
+
+      <div className="mchat-skillbar">
+        {/* 一条「帮我做」：普通用户不需要知道专家/技能的区别 */}
+        <div className="skill-bar" role="group" aria-label="选择要做的事">
+          <span className="bar-label">帮我做</span>
+          <button
+            title="什么都可以问"
+            className={"helper-chip" + (expertId === null && skillId === null ? " active" : "")}
+            onClick={() => { setExpertId(null); setSkillId(null); }}
+            disabled={thinking}
+          >
+            什么都能问
+          </button>
+          {experts
+            .filter((x) => x.id !== "notes-butler")
+            .map((x) => (
+            <button
+              key={x.id}
+              title={expertHint(x)}
+              className={"helper-chip" + (expertId === x.id ? " active" : "")}
+              onClick={() => setExpertId(x.id)}
+              disabled={thinking}
+            >
+              {x.name}
+            </button>
+          ))}
+          {skills
+            .filter((s) => s.id !== "general")
+            .map((s) => (
+              <button
+                key={s.id}
+                title={skillHint(s)}
+                className={"helper-chip" + (expertId === null && skillId === s.id ? " active" : "")}
+                onClick={() => { setExpertId(null); setSkillId(s.id); }}
+                disabled={thinking}
+              >
+                {skillLabel(s)}
+              </button>
+            ))}
+          <button
+            className="skill-chip skill-chip-manage"
+            onClick={() => (window.location.hash = "#/experts")}
+          >
+            ＋ 更多
+          </button>
+        </div>
+      </div>
 
       <div className="mchat-composer">
         <textarea
           value={input}
           onChange={(e) => setInput(e.target.value)}
-          placeholder={pendingRunId ? "回答上面的问题…" : "下指令，让电脑上的 agent 干活…"}
+          placeholder={pendingRunId ? "回答上面的问题…" : "说要做什么，我来帮你办…"}
           rows={2}
         />
         <button className="send" onClick={send} disabled={thinking || !input.trim()}>

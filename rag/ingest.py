@@ -1,0 +1,120 @@
+"""RAG 增量摄取。对应方案 P1 的 `rag/ingest.py`。
+
+扫描索引根，按 hash + mtime 做增量：
+- 新文件 / hash 变化 -> 重新切片 + 替换 chunk；
+- 磁盘上已消失的文件 -> 删文档并清旧 chunk（保证删除后旧 chunk 不再命中）；
+- hash 相同 -> 跳过，不重切。
+"""
+
+from __future__ import annotations
+
+import hashlib
+import time
+from pathlib import Path
+
+from .chunker import chunk_text
+from .models import Document
+
+DEFAULT_SUFFIXES = {".md", ".txt", ".py", ".json", ".csv", ".log"}
+
+# ---- 摄取排除（Wave 6 语料治理）----
+# 实测发现：notes/ 下 23 个文件里有 16 个是测试自检残留（test_editing.py 造的
+# `_自测扫描_*.md` / `_自测编辑_*.md`），内容高度相似（"项目编号 A123 已完成"），
+# 互相挤占 top 名额，导致真实笔记被挤到 top5 之外 —— 评测中唯一失败的题
+# 「本项目还需要补哪个能力」就是被这批残留顶掉的（gold 根本不在 top8 候选集内）。
+# 这里按"文件名模式"排除，**不修改也不删除用户的文件**，只让索引不收它们。
+EXCLUDE_NAME_PREFIXES = ("_自测扫描_", "_自测编辑_", "_评测")
+EXCLUDE_DIR_NAMES = {".git", "node_modules", "__pycache__", ".pytest_cache", ".workbuddy"}
+
+
+def is_excluded(path: Path, root: Path) -> bool:
+    """判断文件是否应当排除在索引之外。"""
+    try:
+        rel = path.relative_to(root)
+    except ValueError:
+        rel = path
+    # 目录级排除
+    for part in rel.parts[:-1]:
+        if part in EXCLUDE_DIR_NAMES:
+            return True
+    name = path.name
+    return any(name.startswith(prefix) for prefix in EXCLUDE_NAME_PREFIXES)
+
+
+def _now_iso() -> str:
+    return time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime())
+
+
+def _hash_file(path: Path) -> str:
+    return hashlib.sha256(path.read_bytes()).hexdigest()
+
+
+def sync(
+    root,
+    store,
+    *,
+    allowed_suffixes: set[str] | None = None,
+    max_bytes: int = 1_000_000,
+    use_exclude: bool = True,
+) -> dict[str, int]:
+    """扫描 root 并把变更同步进 store。
+
+    返回 {scanned, added, updated, deleted, excluded}。
+    use_exclude=False 可关闭排除规则（用于排查"某文件为什么搜不到"）。
+    """
+    root = Path(root)
+    suffixes = allowed_suffixes or DEFAULT_SUFFIXES
+    seen: set[str] = set()
+    added = updated = excluded = 0
+
+    for p in root.rglob("*"):
+        if not p.is_file():
+            continue
+        if p.suffix.lower() not in suffixes:
+            continue
+        if use_exclude and is_excluded(p, root):
+            excluded += 1
+            continue
+        if p.stat().st_size > max_bytes:
+            continue
+
+        rel = str(p.relative_to(root)).replace("\\", "/")
+        seen.add(rel)
+
+        h = _hash_file(p)
+        existing = store.get_document(rel)
+        if existing and existing.content_hash == h and existing.status == "active":
+            continue  # hash 没变，跳过
+
+        text = p.read_text(encoding="utf-8", errors="replace")
+        chunks = chunk_text(text)
+        doc = Document(
+            path=rel,
+            content_hash=h,
+            mtime_ns=p.stat().st_mtime_ns,
+            size_bytes=p.stat().st_size,
+            status="active",
+            updated_at=_now_iso(),
+        )
+        doc_id = store.upsert_document(doc)
+        store.replace_chunks(doc_id, chunks)
+        if existing:
+            updated += 1
+        else:
+            added += 1
+
+    # 磁盘上消失的文件：从索引里清掉
+    deleted = 0
+    for d in store.all_documents():
+        if d.path not in seen and d.status == "active":
+            store.delete_document(d.path)
+            deleted += 1
+
+    store.commit()
+    return {
+        "scanned": len(seen),
+        "added": added,
+        "updated": updated,
+        "deleted": deleted,
+        "excluded": excluded,
+    }

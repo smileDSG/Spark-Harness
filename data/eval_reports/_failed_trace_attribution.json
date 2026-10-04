@@ -1,0 +1,1110 @@
+[
+ {
+  "arm": "baseline",
+  "scenario": "multi_tool_plan_01::repeat-1",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "multi_tool_plan_02::repeat-1",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "multi_tool_plan_03::repeat-1",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "loop_replan",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "multi_tool_plan_04::repeat-1",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "multi_tool_plan_05::repeat-1",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "reflection_03::repeat-1",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "reflection_04::repeat-1",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "retry_01::repeat-1",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "retry_02::repeat-1",
+  "class": "runner_answer_differs_from_stream(non-budget)",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "retry_03::repeat-1",
+  "class": "budget_stop_stream_also_incomplete",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "retry_04::repeat-1",
+  "class": "runner_answer_differs_from_stream(non-budget)",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "retry_05::repeat-1",
+  "class": "runner_answer_differs_from_stream(non-budget)",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "parallel_read_01::repeat-1",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "parallel_read_03::repeat-1",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "loop_replan",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "parallel_read_04::repeat-1",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "loop_replan",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "checkpoint_resume_04::repeat-1",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "multi_tool_plan_01::repeat-2",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "multi_tool_plan_02::repeat-2",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "multi_tool_plan_03::repeat-2",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "loop_replan",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "multi_tool_plan_04::repeat-2",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "multi_tool_plan_05::repeat-2",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "reflection_03::repeat-2",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "reflection_04::repeat-2",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "retry_01::repeat-2",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "retry_02::repeat-2",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "retry_03::repeat-2",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "retry_04::repeat-2",
+  "class": "runner_answer_differs_from_stream(non-budget)",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "retry_05::repeat-2",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "parallel_read_03::repeat-2",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "loop_replan",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "parallel_read_04::repeat-2",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "loop_replan",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "checkpoint_resume_04::repeat-2",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "multi_tool_plan_01::repeat-3",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "multi_tool_plan_02::repeat-3",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "multi_tool_plan_03::repeat-3",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "loop_replan",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "multi_tool_plan_04::repeat-3",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "multi_tool_plan_05::repeat-3",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "loop_replan",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "reflection_03::repeat-3",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "reflection_04::repeat-3",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "retry_01::repeat-3",
+  "class": "runner_answer_differs_from_stream(non-budget)",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "retry_02::repeat-3",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "retry_03::repeat-3",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "retry_04::repeat-3",
+  "class": "runner_answer_differs_from_stream(non-budget)",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "retry_05::repeat-3",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "parallel_read_01::repeat-3",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "parallel_read_03::repeat-3",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "loop_replan",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "baseline",
+  "scenario": "parallel_read_04::repeat-3",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "loop_replan",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "multi_tool_plan_01::repeat-1",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "multi_tool_plan_02::repeat-1",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "multi_tool_plan_03::repeat-1",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "multi_tool_plan_04::repeat-1",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "multi_tool_plan_05::repeat-1",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "reflection_03::repeat-1",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "reflection_04::repeat-1",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "retry_02::repeat-1",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "retry_03::repeat-1",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "retry_04::repeat-1",
+  "class": "runner_answer_differs_from_stream(non-budget)",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "retry_05::repeat-1",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "parallel_read_01::repeat-1",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "parallel_read_03::repeat-1",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "parallel_read_04::repeat-1",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "loop_replan",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "multi_tool_plan_01::repeat-2",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "multi_tool_plan_02::repeat-2",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "multi_tool_plan_03::repeat-2",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "loop_replan",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "multi_tool_plan_04::repeat-2",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "multi_tool_plan_05::repeat-2",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "reflection_03::repeat-2",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "reflection_04::repeat-2",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "retry_01::repeat-2",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "retry_02::repeat-2",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "retry_03::repeat-2",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "retry_04::repeat-2",
+  "class": "runner_answer_differs_from_stream(non-budget)",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "retry_05::repeat-2",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "parallel_read_01::repeat-2",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "parallel_read_03::repeat-2",
+  "class": "budget_stop_stream_also_incomplete",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "parallel_read_04::repeat-2",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "loop_replan",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "multi_tool_plan_01::repeat-3",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "multi_tool_plan_02::repeat-3",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "multi_tool_plan_03::repeat-3",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "loop_replan",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "multi_tool_plan_04::repeat-3",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "multi_tool_plan_05::repeat-3",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "reflection_03::repeat-3",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "reflection_04::repeat-3",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "retry_01::repeat-3",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "retry_03::repeat-3",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "retry_04::repeat-3",
+  "class": "runner_answer_differs_from_stream(non-budget)",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "retry_05::repeat-3",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing",
+   "retry_error_count"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "parallel_read_01::repeat-3",
+  "class": "budget_fallback_masked_correct_stream",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "budget_guard",
+  "over": false,
+  "fallback": true,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "parallel_read_03::repeat-3",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "loop_replan",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "parallel_read_04::repeat-3",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "loop_replan",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ },
+ {
+  "arm": "candidate",
+  "scenario": "checkpoint_resume_04::repeat-3",
+  "class": "stream_answer_genuinely_missing_facts",
+  "checks": [
+   "runner_answer_missing"
+  ],
+  "stopped_by": "done",
+  "over": false,
+  "fallback": false,
+  "err_obs": 0
+ }
+]

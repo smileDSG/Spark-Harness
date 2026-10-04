@@ -6,8 +6,15 @@ from capability_registry import CapabilityRegistry, list_capabilities, resolve
 
 def test_registry_mirrors_legacy_tools():
     capabilities = list_capabilities()
-    assert len(capabilities) == len(tools.REGISTRY) == 7
+    # Registry 与 CapabilityRegistry 必须一一对应（不漏工具、不臆造），不硬编码数量
+    assert len(capabilities) == len(tools.REGISTRY)
     assert [item.spec.name for item in capabilities] == list(tools.REGISTRY)
+    # 新上线的执行器必须被显式分类为 execute，而不是掉进默认 deny
+    rp_legacy = resolve("run_python", policy="legacy")
+    assert rp_legacy is not None
+    assert rp_legacy.kind == "execute"
+    assert rp_legacy.approval == "auto"  # legacy 兼容自动放行
+    assert resolve("run_python", policy="strict").approval == "ask"  # strict 需确认
 
 
 def test_skill_filter_matches_legacy_tool_specs():

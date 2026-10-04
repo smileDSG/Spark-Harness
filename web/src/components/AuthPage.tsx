@@ -105,14 +105,14 @@ export default function AuthPage({ onAuthed }: Props) {
           </span>
           <div>
             <div className="auth-brand-name">Spark 笔记管家</div>
-            <div className="auth-brand-sub">端侧运行 · 数据不出设备</div>
+            <div className="auth-brand-sub">你的东西留在这台电脑上</div>
           </div>
         </div>
 
-        <h1 className="auth-title">{mode === "register" ? "用邀请码开通" : "欢迎回来"}</h1>
+        <h1 className="auth-title">{mode === "register" ? "开通账号" : "欢迎回来"}</h1>
         <p className="auth-sub">
           {mode === "register"
-            ? "这个助手目前只对内测用户开放，需要一张有效的邀请码才能注册。"
+            ? "现在还在内测，需要一张邀请码才能开通。"
             : "输入你的用户名和密码继续。"}
         </p>
 
@@ -209,7 +209,7 @@ export default function AuthPage({ onAuthed }: Props) {
 
           <button className="auth-submit" type="submit" disabled={busy}>
             {busy && <span className="auth-spinner" />}
-            {busy ? "处理中…" : mode === "register" ? "用邀请码开通" : "登录"}
+            {busy ? "处理中…" : mode === "register" ? "开通账号" : "登录"}
           </button>
         </form>
 
@@ -225,14 +225,14 @@ export default function AuthPage({ onAuthed }: Props) {
             <>
               还没有账号？
               <button type="button" onClick={() => switchMode("register")}>
-                用邀请码注册
+                还没有账号？用邀请码开通
               </button>
             </>
           )}
         </div>
       </div>
 
-      <div className="auth-foot">本地运行 · 账号和笔记都只存在这台电脑上</div>
+      <div className="auth-foot">账号和笔记都只存在这台电脑上</div>
     </div>
   );
 }

@@ -849,3 +849,20 @@
 - **验证：** `test_summary_generator.py`、`test_summary_quality.py`、`test_eval_summary_quality.py` 共 `9 passed`。
 - **问题修复：** 注入模型生成器返回字典时，Agent Loop 原来只调用 `.to_dict()`；现已兼容摘要对象和字典，并加入回归测试。
 - **边界：** 尚未绑定 Spark/真实模型；Prompt、usage、超时和语义质量需要下一阶段单独验证。
+
+## 2026-10-01~10-04 补记 Phase 92-94：扩展层、RAG 接入、Subagent/发布治理（此前未入账，按工作区证据补记）
+
+- **扩展层（Phase 92）：** 技能市场（`skill_store.py` + 安装/卸载 API + `docs/skills-market.md`）、连接器（`connector_manager.py`/`connector_source.py` + 内置 `connectors/shell`，`ENABLED_CONNECTORS` 显式启用、未知工具默认 deny）、专家层 Phase 1/1.5（`expert_store.py`：人设 + 技能/连接器收窄 + 模型档位 + token 预算 + 默认回落），前端双端市场组件与 Wave 5 结构化事件（`skill_invoked`/`rag_retrieved`/引用，兼容 legacy SSE）。移动端补工作根隔离（`workroot_store.py` + `user_work_roots` 表）。
+- **RAG 接入（Phase 93）：** `rag/` 独立模块接入 `tools.rag` 与 `agent_loop`（`rag_search` 动作 + `rag_retrieved` 事件 + 按运行重置检索日志）；评测开发集 Recall@5 0.98、holdout 0.611、重排后 MRR 0.872→0.898；9-28 状态审计中"M08/M09 未开始"的结论已被本次修正。
+- **编排与治理骨架（Phase 94）：** `subagents/`（M11：线程级隔离、并行调度、evidence 验收、写冲突 needs_review）与 `release/`（M15：候选→评测→安全门→人工审批→发布/回滚，`publish()` 三证缺一即拒）。
+- **验证：** RAG/subagents/release 相关 97 项通过；扩展层/流恢复/评测 runner 相关 49 项通过。
+- **边界：** 专家/连接器存储层无独立单测（依据 2026-10-02 API 烟测）；RAG holdout 泛化差距待真实使用反馈；subagents 非进程沙箱、release 治理不含自动改写器。
+
+## 2026-10-04 Phase 95：延迟 benchmark 失败 Trace 审计与 answer_quality 标注
+
+- **问题：** 9-29 实机对比中 candidate 未过质量/成本护栏，且 90 条 `task_success=0` 未归因；`answer_quality` 标注 0/240，质量护栏处于"整体不可判"状态。
+- **归因：** 90 条失败 = answer 管道假影 43（budget 兜底前缀/`_summarize` 空步骤结果兜底覆盖了已流出的正确答案，落点 `agent_loop.py:2395`、`:3072-3077`；含 9 条 done 路径）+ 判据字面假阴性 16（中文答案未含英文关键词原文，reflection 12 条全部语义正确）+ 真实内容缺口 31（multi-file 任务工具观察被压缩隐去 13 条"内容被省略"、空答案 16 条）。
+- **标注：** 240/240 补齐（1.0×166 / 0.5×13 / 0.0×61），逐条 `review_note` 记录依据；`latency_benchmark.py --annotate-report` 合并出 `latency-*-labelled.json`（complete）与 `latency-comparison-labelled.json`。
+- **结果：** answer_quality 均值 0.704→0.733、task_success 0.617→0.633；性能护栏通过、成本护栏不通过（+4.9% token）；质量护栏仅 2/120 对回退且均为测量假影。原质量结论被假象支配，`MAX_REPLANS=1` 去留需修管道+判据后重跑再判。
+- **报告：** `docs/reports/2026-10-04-latency-failed-trace-audit.md`（含修复优先级：P0 answer 管道、P0 判据同义词、P1 观察压缩、重跑验收）。
+- **边界：** AI 预标注未经人工抽检；queue_wait 样本为 0，并发队列实验仍待设计；`retry_ok` 复算口径与 runner tool_trace 存在近似偏差（未发现矛盾案例）。

@@ -6,9 +6,11 @@
 验收四件事：
     1. 门禁：没登录 / 假 token → 401
     2. 技能清单：/skills 返回 3 个技能、默认 general、描述齐全
-    3. 工具过滤：files 技能看不到写类工具，writing 技能看不到查类工具（纯逻辑，直接查 tools）
+    3. 工具过滤：files 技能看不到写类工具，writing 技能看不到查类工具（纯逻辑，直接查 tools）；
+       技能提示词确实进了发给模型的消息里（走 _build_prompt_messages）
     4. 端到端：skill=files 真跑一次 agent，所有工具调用都必须落在 files 范围内；
-       不带 skill（通用助手）不受限。
+       不带 skill（通用助手）不受限。这一段需要 8080 的模型服务，
+       没起服务会自动跳过并说明（跟 test_loop.py 的 B 组一个规矩）。
 
 跑完清掉测试账号、token 和它产生的会话，不留垃圾。
 """
@@ -38,7 +40,7 @@ WRITING_TOOLS = {"read_file", "write_note", "edit_file", "append_file"}
 ALL_TOOLS = set(tools.REGISTRY.keys())
 
 REPORT = []
-STATE = {"pass": 0, "fail": 0}
+STATE = {"pass": 0, "fail": 0, "skip": 0}
 
 
 def check(name, ok, extra=""):
@@ -48,6 +50,23 @@ def check(name, ok, extra=""):
         line += f"   → {extra}"
     REPORT.append(line)
     print(line)
+
+
+def skip(name, why):
+    """需要模型服务的项，服务没起就跳过 —— 不算失败，但要看得见。"""
+    STATE["skip"] += 1
+    REPORT.append(f"[跳过] {name}")
+    print(f"[跳过] {name} —— {why}")
+
+
+def model_alive():
+    """8080 上的本地模型服务在不在（跟 test_loop.py 用同一招）。"""
+    try:
+        import model_client
+        model_client.ask_model("ping")
+        return True
+    except Exception:
+        return False
 
 
 def call(method, path, body=None, token=None, timeout=180):
@@ -162,10 +181,19 @@ def main():
         check("files 技能带提示词、general 不带",
               bool(tools.get_skill_prompt("files")) and tools.get_skill_prompt("general") == "")
 
-        sys_prompt = agent_loop._system_prompt("files")
-        check("_system_prompt 注入技能提示词",
-              tools.get_skill_prompt("files") in sys_prompt
-              and agent_loop.SYSTEM_PROMPT in sys_prompt)
+        # 技能提示词要真的进到发给模型的消息里。这里直接走 _build_prompt_messages ——
+        # 它就是 agent_loop 每轮拼上下文的那条路，比单独测某个拼串函数更贴近真实。
+        state = agent_loop.AgentState(goal="整理笔记目录")
+        messages = agent_loop._build_prompt_messages(state, None, history=[], skill="files")
+        blob = "\n".join(m["content"] for m in messages if isinstance(m.get("content"), str))
+        check("技能提示词真的进了发给模型的消息",
+              tools.get_skill_prompt("files") in blob and agent_loop.SYSTEM_PROMPT in blob)
+        general_messages = agent_loop._build_prompt_messages(
+            agent_loop.AgentState(goal="整理笔记目录"), None, history=[], skill="general")
+        general_blob = "\n".join(
+            m["content"] for m in general_messages if isinstance(m.get("content"), str))
+        check("  通用助手不带任何技能提示词",
+              tools.get_skill_prompt("files") not in general_blob)
 
         # ---------- 非法技能 HTTP 拦截 ----------
         status, data = call("POST", "/agent", {"text": "hi", "skill": "hack"},
@@ -175,25 +203,30 @@ def main():
               f"HTTP {status} {data.get('detail', '')}")
 
         # ---------- 端到端：技能真的管住了模型 ----------
-        status, out = call("POST", "/agent",
-                           {"text": "帮我看看笔记目录里都有哪些文件", "skill": "files"},
-                           token=token, timeout=240)
-        used = [t["tool"] for t in out.get("tool_trace", []) if t.get("action") == "tool"]
-        check("skill=files 跑通 agent → 200", status == 200, f"HTTP {status}")
-        check("  所有工具调用都在 files 范围内",
-              set(used) <= FILES_TOOLS, f"used {used}")
-        check("  有正常回答", bool(out.get("answer", "").strip()))
+        if not model_alive():
+            skip("skill=files 跑通 agent", "模型服务没起来（先跑 start-spark.bat）")
+            skip("不带 skill 跑通 agent", "模型服务没起来（先跑 start-spark.bat）")
+        else:
+            status, out = call("POST", "/agent",
+                               {"text": "帮我看看笔记目录里都有哪些文件", "skill": "files"},
+                               token=token, timeout=240)
+            used = [t["tool"] for t in out.get("tool_trace", []) if t.get("action") == "tool"]
+            check("skill=files 跑通 agent → 200", status == 200, f"HTTP {status}")
+            check("  所有工具调用都在 files 范围内",
+                  set(used) <= FILES_TOOLS, f"used {used}")
+            check("  有正常回答", bool(out.get("answer", "").strip()))
 
-        status, out = call("POST", "/agent",
-                           {"text": "帮我看看笔记目录里都有哪些文件"},
-                           token=token, timeout=240)
-        used2 = [t["tool"] for t in out.get("tool_trace", []) if t.get("action") == "tool"]
-        check("不带 skill（通用助手）→ 200 且不设限",
-              status == 200 and set(used2) <= ALL_TOOLS, f"HTTP {status}")
+            status, out = call("POST", "/agent",
+                               {"text": "帮我看看笔记目录里都有哪些文件"},
+                               token=token, timeout=240)
+            used2 = [t["tool"] for t in out.get("tool_trace", []) if t.get("action") == "tool"]
+            check("不带 skill（通用助手）→ 200 且不设限",
+                  status == 200 and set(used2) <= ALL_TOOLS, f"HTTP {status}")
     finally:
         cleanup(token)
 
-    print(f"\n共 {STATE['pass'] + STATE['fail']} 项，通过 {STATE['pass']}，失败 {STATE['fail']}")
+    total = STATE["pass"] + STATE["fail"] + STATE["skip"]
+    print(f"\n共 {total} 项，通过 {STATE['pass']}，失败 {STATE['fail']}，跳过 {STATE['skip']}")
     if STATE["fail"]:
         sys.exit(1)
 

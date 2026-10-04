@@ -42,25 +42,28 @@ def _build_body(messages, model_name, tools=None):
 # ---------- 块2：发送（唯一出现模型地址的一行在这里） ----------
 
 
-def _post(body, allow_retry=True):
+def _post(body, allow_retry=True, base_url=None):
     """真正发请求的地方：整个项目里唯一出现模型地址的一行在这里。
 
     兜底策略（组件⑤）：
       - 连不上 → 不重试（服务没启动，重试也是白费），直接给明确提示
       - 超时   → 重试一次（可能是偶发卡顿）
+
+    base_url：可选的模型地址覆盖（专家可指定不同端点）。缺省用 config.MODEL_URL。
     """
+    endpoint = (base_url or config.MODEL_URL) + "/chat/completions"
     try:
         resp = requests.post(
-            config.MODEL_URL + "/chat/completions",
+            endpoint,
             json=body,
             timeout=config.TIMEOUT,
         )
     except requests.exceptions.ConnectionError:
         # 最常见的坑：模型服务没启动
-        raise ModelError(errors.MSG_MODEL_DOWN)
+        raise ModelError(errors.msg_model_down(base_url))
     except requests.exceptions.Timeout:
         if allow_retry:
-            return _post(body, allow_retry=False)   # 超时重试一次
+            return _post(body, allow_retry=False, base_url=base_url)   # 超时重试一次
         raise ModelError(errors.msg_model_timeout(config.TIMEOUT))
 
     if resp.status_code != 200:
@@ -80,7 +83,7 @@ def _strip_stream(body):
     return clean
 
 
-def _post_stream(body, on_delta):
+def _post_stream(body, on_delta, base_url=None):
     """流式请求：边收边吐给 on_delta，最后拼回与 _post 相同的结构。
 
     为什么要拼回同样的结构：下游（agent_loop）只认一种解包方式，
@@ -89,22 +92,25 @@ def _post_stream(body, on_delta):
     兜底：
       - 服务不支持 stream（4xx）→ 退化成非流式重发一次，功能不丢
       - 收到一半断流 → 已拿到的部分照常用（有一半也比全没有强）
+
+    base_url：可选的模型地址覆盖（专家可指定不同端点）。缺省用 config.MODEL_URL。
     """
+    endpoint = (base_url or config.MODEL_URL) + "/chat/completions"
     stream_started = time.perf_counter()
     first_token_at = None
 
     try:
         resp = requests.post(
-            config.MODEL_URL + "/chat/completions",
+            endpoint,
             json=body,
             timeout=config.TIMEOUT,
             stream=True,
         )
     except requests.exceptions.ConnectionError:
-        raise ModelError(errors.MSG_MODEL_DOWN)
+        raise ModelError(errors.msg_model_down(base_url))
 
     if resp.status_code != 200:
-        return _post(_strip_stream(body))
+        return _post(_strip_stream(body), base_url=base_url)
 
     collector = StreamCollector()
 
@@ -184,11 +190,14 @@ def _post_stream(body, on_delta):
 # ---------- 块3：解包 + 块4：对外统一入口 ----------
 
 
-def chat(messages, tools=None, model_name=None, on_delta=None):
+def chat(messages, tools=None, model_name=None, model_url=None, on_delta=None):
     """给一整条"消息账本"，拿回模型这一轮的动作。
 
     messages 是账本（系统提示、用户问题、模型回答、工具结果……），
     tools 是工具说明书清单（可以为空）。
+
+    model_name / model_url：可选的模型档位覆盖（专家可指定不同模型 / 端点）。
+    任一为 None 时回落全局 config（MODEL_NAME / MODEL_URL）。
 
     on_delta：可选的逐字回调。传了就走流式（stream=true），
     模型每吐一段正文就调一次 on_delta(片段)；不传则保持原来的非流式。
@@ -205,9 +214,9 @@ def chat(messages, tools=None, model_name=None, on_delta=None):
         body["stream"] = True
         # 让服务端在流结束前额外推一帧 usage，不然流式拿不到 token 数
         body["stream_options"] = {"include_usage": True}
-        raw = _post_stream(body, on_delta)
+        raw = _post_stream(body, on_delta, base_url=model_url)
     else:
-        raw = _post(body)
+        raw = _post(body, base_url=model_url)
 
     choices = raw.get("choices") or [{}]
     message = choices[0].get("message") or {}
@@ -231,9 +240,9 @@ def chat(messages, tools=None, model_name=None, on_delta=None):
     }
 
 
-def ask_model(text, model_name=None, on_delta=None):
+def ask_model(text, model_name=None, model_url=None, on_delta=None):
     """最简单的用法（业务层常用）：给一句话，拿回统一结构。"""
-    return chat([{"role": "user", "content": text}], model_name=model_name, on_delta=on_delta)
+    return chat([{"role": "user", "content": text}], model_name=model_name, model_url=model_url, on_delta=on_delta)
 
 
 if __name__ == "__main__":

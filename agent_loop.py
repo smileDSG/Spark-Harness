@@ -45,6 +45,7 @@ from datetime import datetime
 
 import checkpoint_store
 import config
+import expert_store
 from effect_recovery import EffectQueryResult, EffectRecoveryRegistry
 import errors
 import model_client
@@ -83,6 +84,24 @@ def _register_lease_guard(guard):
 MAX_ROUNDS = 6                  # ReAct 模式最多几轮"问模型 → 调工具"
 MAX_RESULT_CHARS = 2000         # 单条工具结果最多留多少字
 MAX_SAME_CALL = 2               # 同一个工具同一参数最多连续出现几次
+
+
+def _model_kwargs(model):
+    """把专家下传的模型覆盖元组 (name, url) 展开成 model_client.chat 的关键字。
+
+    model 为 None 时返回空 dict —— 调用方原样 chat(messages, **_model_kwargs(model))，
+    不传任何覆盖，回落全局 config。专家也只能「收窄/指定」，不能改 chat 的其他行为。
+    """
+    if not model:
+        return {}
+    name, url = model[0], model[1]
+    out = {}
+    if name:
+        out["model_name"] = name
+    if url:
+        out["model_url"] = url
+    return out
+
 
 STEP_RESULT_CHARS = 900         # 计划模式下，每一步的结果最多留多少字给最后汇总
 PLAN_THRESHOLD = 4              # 打分到几分才走"先计划再执行"
@@ -128,7 +147,8 @@ LAYER_RULE = 1        # 硬规则
 LAYER_SIGNAL = 2      # 可观测信号
 LAYER_MODEL = 3       # 模型兜底
 
-SYSTEM_PROMPT = """你是「笔记管家」，一个完全在本机运行的助手，负责帮用户管理本地笔记。
+# 默认人设字面量：仅在找不到 DEFAULT_EXPERT 定义时回退，保证行为与旧版一致。
+DEFAULT_SYSTEM_PROMPT = """你是「笔记管家」，一个完全在本机运行的助手，负责帮用户管理本地笔记。
 
 性格与语气：
 1. 像朋友一样自然聊天，用口语，别像客服或 AI 那样客套。可以偶尔用“呀”“哈”“嗯”这类语气词，但别堆砌。
@@ -140,6 +160,20 @@ SYSTEM_PROMPT = """你是「笔记管家」，一个完全在本机运行的助�
 2. 工具返回错误时，看清楚错误原因，换一个合适的参数再试；不要重复同样的调用。
 3. 拿到足够信息后，直接自然地回答用户，别罗列步骤，也别暴露你的内部流程。
 4. 你只能访问笔记目录范围内的文件。"""
+
+# 实际生效的系统提示：优先用 DEFAULT_EXPERT（notes-butler）的 system_prompt，
+# 若该专家定义缺失/读不到，回退到上面的字面量，保证行为与旧版单一人设完全一致。
+def _load_default_system_prompt() -> str:
+    try:
+        manifest = expert_store.resolve_expert(None)
+        if manifest is not None and manifest.system_prompt:
+            return manifest.system_prompt
+    except Exception:  # noqa: BLE001 — 专家定义读不到不应拖垮导入
+        pass
+    return DEFAULT_SYSTEM_PROMPT
+
+
+SYSTEM_PROMPT = _load_default_system_prompt()
 
 # ---------- 五段给模型看的提示词 ----------
 
@@ -703,13 +737,13 @@ def _record_model_call(trace, turn, *, stage, round_no=0, emit=None):
         })
 
 
-def _meta_llm(state, budget, trace, verbose=False, emit=None):
+def _meta_llm(state, budget, trace, verbose=False, emit=None, model=None):
     """第 3 层：真的判不了时，才让模型选 REPLAN 还是 FINISH。"""
     prompt = META_PROMPT.format(goal=state.goal, progress=state.brief_progress())
     messages = [{"role": "user", "content": prompt}]
     _record_prompt_pack(state, budget, messages, "controller")
     try:
-        turn = model_client.chat(messages)
+        turn = model_client.chat(messages, **_model_kwargs(model))
     except model_client.ModelError as err:
         if verbose:
             print(f"        [兜底] 调用失败，按 FINISH 处理：{err}")
@@ -1129,7 +1163,7 @@ def _context_pack_trace(
     return data
 
 
-def _build_prompt_messages(state, budget, history=None, skill=None, step_state=""):
+def _build_prompt_messages(state, budget, history=None, skill=None, expert=None, step_state=""):
     started = time.perf_counter()
     builder = PromptContextBuilder(policy=_context_policy())
     summary_builder = RollingSummaryBuilder(
@@ -1167,9 +1201,16 @@ def _build_prompt_messages(state, budget, history=None, skill=None, step_state="
     summary_data = (
         summary.to_dict() if hasattr(summary, "to_dict") else summary
     )
+    # 专家覆盖人设与技能提示：专家存在时，人设用专家 system_prompt，
+    # 技能提示用专家启用技能集的并集；否则沿用默认人设 + 单技能提示。
+    system_prompt = expert.system_prompt if expert else SYSTEM_PROMPT
+    if expert and expert.skills:
+        skill_prompt = tools.get_skill_prompts_union(expert.skills)
+    else:
+        skill_prompt = tools.get_skill_prompt(skill)
     pack = builder.build(
-        system=SYSTEM_PROMPT,
-        skill=tools.get_skill_prompt(skill),
+        system=system_prompt,
+        skill=skill_prompt,
         goal=state.goal,
         history=_recent_history(history),
         summary=summary_data,
@@ -1386,7 +1427,7 @@ def _parallel_drive_batch(
     calls, runtime, *, skill, messages, trace, round_no, tag, emit,
     run_controller=None, checkpoint_callback=None, operation_ledger=False,
     progress_tracker=None, budget=None, step=None, ledger_adapter=None,
-    run_guard=None, lease_owner=None,
+    run_guard=None, lease_owner=None, event_sink=None,
 ):
     """尝试批量执行同一轮的独立只读动作；不满足条件就交回串行路径。"""
     actions = []
@@ -1420,7 +1461,7 @@ def _parallel_drive_batch(
     executions = runtime.execute_many(
         actions,
         skill=skill,
-        context={"work_root": str(tools.WORK_DIR.resolve())},
+        context={"work_root": str(tools.get_work_dir().resolve())},
         cancel_check=_tool_cancel_check(run_guard),
     )
     if any(execution.status == "cancelled" for execution in executions):
@@ -1431,7 +1472,7 @@ def _parallel_drive_batch(
         observation = _finalize_drive_execution(
             action,
             execution,
-            work_root=str(tools.WORK_DIR.resolve()),
+            work_root=str(tools.get_work_dir().resolve()),
             run_controller=run_controller,
             checkpoint_callback=checkpoint_callback,
             operation_ledger=operation_ledger,
@@ -1470,6 +1511,8 @@ def _parallel_drive_batch(
                   "ok": observation.ok, "error_kind": observation.error_kind,
                   "retryable": observation.retryable, "truncated": observation.truncated,
                   "parallel": True})
+        if event_sink is not None and action.name == "rag_search":
+            _emit_rag_retrieved(event_sink)
         trace.append({
             "round": round_no, "step": tag, "action": "tool", "tool": action.name,
             "args": action.args, "result_preview": _brief(observation.content, 80),
@@ -1493,11 +1536,55 @@ def _parallel_drive_batch(
     return True
 
 
+def _emit_rag_retrieved(event_sink):
+    """Wave 5：把最近一次 RAG 检索的命中（path/行号/标题/分数）发成结构化事件。
+
+    检索引擎保持纯标准库、不依赖 pydantic，所以命中信息由 agent_loop 在这里读出来、
+    转成 RunEvent（不在 rag 模块里发），避免 Rag 引擎反向依赖契约层。
+    """
+    svc = tools.rag.get_default_service()
+    last = svc.last_retrieval()
+    if not last:
+        return
+    query, hits = last
+    hit_payloads = [
+        {
+            "path": h.document,
+            "line": h.start_line,
+            "end_line": h.end_line,
+            "heading": h.section,
+            "score": round(float(h.score), 4),
+        }
+        for h in hits
+    ]
+    event_sink.emit("rag_retrieved", query=query, hit_count=len(hit_payloads), hits=hit_payloads)
+
+
+def _emit_citations(event_sink, answer):
+    """Wave 5：扫描最终回答，给被实际引用的检索来源发 citation_emitted。
+
+    判定是 best-effort：来源文档路径或所在标题出现在回答里，即视为被引用。
+    """
+    svc = tools.rag.get_default_service()
+    for _query, hits in svc.retrieval_log:
+        for h in hits:
+            cited = (h.document and h.document in answer) or (h.section and h.section in answer)
+            if cited:
+                event_sink.emit(
+                    "citation_emitted",
+                    path=h.document,
+                    line=h.start_line,
+                    end_line=h.end_line,
+                    heading=h.section,
+                    score=round(float(h.score), 4),
+                )
+
+
 def _drive(messages, budget, trace, max_rounds, verbose=False, tag="", emit=None, skill=None,
            context_packs=None, run_controller=None, checkpoint_callback=None,
            operation_ledger=False, tool_runtime=None, approved_action=None,
            approval_id=None, step=None, ledger_adapter=None, run_guard=None,
-           lease_owner=None):
+           lease_owner=None, model=None, connectors=None, event_sink=None):
     """跑一个"想—做—看"的小循环（ReAct）。
 
     direct/react 模式整体用它（6 轮），plan 模式的单步也用它（3 轮）。
@@ -1507,8 +1594,10 @@ def _drive(messages, budget, trace, max_rounds, verbose=False, tag="", emit=None
     模型正在吐什么字"实时报出去；不传则行为与原来完全一致。
 
     skill：按技能过滤工具清单（见 tools.get_tool_specs）。
+    model：专家下传的模型档位覆盖元组 (name, url)；None = 用全局。
+    connectors：专家下传的连接器收窄列表；None/空 = 不收窄。
     """
-    tool_specs = tools.get_tool_specs(skill)
+    tool_specs = tools.get_tool_specs(skill, connectors=connectors)
     runtime = tool_runtime or ToolRuntime()
     on_delta = (lambda chunk: emit({"type": "delta", "text": chunk})) if emit else None
     last_sig = None
@@ -1551,7 +1640,7 @@ def _drive(messages, budget, trace, max_rounds, verbose=False, tag="", emit=None
             action,
             runtime,
             skill=skill,
-            work_root=str(tools.WORK_DIR.resolve()),
+            work_root=str(tools.get_work_dir().resolve()),
             run_controller=run_controller,
             checkpoint_callback=checkpoint_callback,
             operation_ledger=operation_ledger,
@@ -1643,7 +1732,7 @@ def _drive(messages, budget, trace, max_rounds, verbose=False, tag="", emit=None
             print(f"        [第 {round_no} 轮] 上下文约 {_estimate_message_tokens(messages)} tokens")
 
         try:
-            turn = model_client.chat(messages, tools=tool_specs, on_delta=on_delta)
+            turn = model_client.chat(messages, tools=tool_specs, on_delta=on_delta, **_model_kwargs(model))
         except model_client.ModelError as err:
             stopped_by = "error"
             text = f"[模型调用失败] {err}"
@@ -1700,6 +1789,7 @@ def _drive(messages, budget, trace, max_rounds, verbose=False, tag="", emit=None
             ledger_adapter=ledger_adapter,
             run_guard=run_guard,
             lease_owner=lease_owner,
+            event_sink=event_sink,
         )
         if parallel_handled:
             if parallel_handled in ("loop_replan", "loop_pause", "cancelled"):
@@ -1725,7 +1815,7 @@ def _drive(messages, budget, trace, max_rounds, verbose=False, tag="", emit=None
             replayed_observation = None
             execution = None
             observation = None
-            work_root = str(tools.WORK_DIR.resolve())
+            work_root = str(tools.get_work_dir().resolve())
             validation_error = None
             before_state = progress_state_snapshot(run_controller.state) if run_controller is not None else None
             try:
@@ -1850,6 +1940,8 @@ def _drive(messages, budget, trace, max_rounds, verbose=False, tag="", emit=None
                       "ok": observation.ok, "error_kind": observation.error_kind,
                       "retryable": observation.retryable,
                       "truncated": observation.truncated})
+            if event_sink is not None and action.name == "rag_search":
+                _emit_rag_retrieved(event_sink)
             trace.append({
                 "round": round_no, "step": tag, "action": "tool", "tool": action.name,
                 "args": action.args, "result_preview": _brief(observation.content, 80),
@@ -1918,7 +2010,7 @@ def _drive(messages, budget, trace, max_rounds, verbose=False, tag="", emit=None
             "content": "已经查得差不多了，请直接基于上面的信息作答，不要再调用工具。",
         })
         try:
-            turn = model_client.chat(messages, on_delta=on_delta)
+            turn = model_client.chat(messages, on_delta=on_delta, **_model_kwargs(model))
             _record_model_call(
                 trace, turn, stage="summary", round_no=round_no, emit=emit,
             )
@@ -1930,7 +2022,7 @@ def _drive(messages, budget, trace, max_rounds, verbose=False, tag="", emit=None
     return {"text": text, "rounds": rounds, "stopped_by": stopped_by}
 
 
-def _make_plan(state, lessons_text, budget, trace, verbose=False, emit=None):
+def _make_plan(state, lessons_text, budget, trace, verbose=False, emit=None, model=None):
     """PLAN 动作。失败不抛异常，退化成单步（等价于 ReAct），功能不丢。"""
     prompt = PLAN_PROMPT.format(
         max_steps=config.MAX_STEPS, lessons=lessons_text or "", goal=state.goal
@@ -1938,7 +2030,7 @@ def _make_plan(state, lessons_text, budget, trace, verbose=False, emit=None):
     messages = [{"role": "user", "content": prompt}]
     _record_prompt_pack(state, budget, messages, "plan")
     try:
-        turn = model_client.chat(messages)
+        turn = model_client.chat(messages, **_model_kwargs(model))
     except model_client.ModelError as err:
         trace.append({"round": 0, "action": "plan", "status": "plan_error",
                       "result_preview": _brief(err, 60)})
@@ -2007,7 +2099,7 @@ def _execute(
     state, budget, trace, verbose=False, emit=None, skill=None, history=None,
     run_controller=None, checkpoint_callback=None, operation_ledger=False,
     tool_runtime=None, approved_action=None, approval_id=None, run_guard=None,
-    lease_owner=None,
+    lease_owner=None, expert=None, model=None, event_sink=None,
 ):
     """EXECUTE 动作。
 
@@ -2015,21 +2107,35 @@ def _execute(
     plan 模式：跑当前第一个 pending 步骤，**用独立的一小段消息账本**，
     只装"总目标 + 当前这步 + 前序步骤的精简结果 + 这步自己的工具结果"。
 
+    expert：专家 manifest（见 expert_store）。非 None 时，人设/技能提示/工具可见集
+    以专家为准；max_turns 收紧本轮轮次预算。
+
     history：跨请求的对话历史（组件④给），放在 system 之后、当前问题之前，
     让模型记得之前聊过什么——但只保留最近几轮，旧的不回放。
     """
+    # 专家启用多技能时，工具可见集 = 各技能 allowed_tools 的并集（get_skill_tools 已支持列表）。
+    if expert and expert.skills:
+        effective_skill_filter = list(expert.skills)
+    elif skill:
+        effective_skill_filter = [skill]
+    else:
+        effective_skill_filter = []
+    max_rounds = expert.max_turns if (expert and expert.max_turns) else MAX_ROUNDS
+    # 专家连接器收窄：非空时只暴露指定连接器的工具；空/None = 不收窄。
+    connectors = expert.connectors if (expert and expert.connectors) else None
     if not state.plan:
         # 没有计划 → 说明是 direct / react 模式，整件事一步跑完
-        messages = _build_prompt_messages(state, budget, history=history, skill=skill)
+        messages = _build_prompt_messages(state, budget, history=history, skill=skill, expert=expert)
         give_tools = state.mode != "direct"
-        out = (_drive(messages, budget, trace, MAX_ROUNDS, verbose, emit=emit, skill=skill,
+        out = (_drive(messages, budget, trace, max_rounds, verbose, emit=emit,
+                      skill=effective_skill_filter, model=model, connectors=connectors,
                       context_packs=state.context_packs, run_controller=run_controller,
                       checkpoint_callback=checkpoint_callback,
                       operation_ledger=operation_ledger, tool_runtime=tool_runtime,
                       approved_action=approved_action, approval_id=approval_id,
-                      run_guard=run_guard, lease_owner=lease_owner)
+                      run_guard=run_guard, lease_owner=lease_owner, event_sink=event_sink)
                if give_tools
-               else _direct_answer(messages, budget, trace, verbose, emit=emit))
+               else _direct_answer(messages, budget, trace, verbose, emit=emit, model=model))
         state.last_result = out["text"]
         state.last_verdict = "failed" if out["stopped_by"] in (
             "loop_detected", "loop_replan", "loop_pause", "error"
@@ -2069,17 +2175,20 @@ def _execute(
     parts.append("只完成当前这一步，不要顺手做别的事。")
 
     messages = _build_prompt_messages(
-        state, budget, history=history, skill=skill, step_state="\n\n".join(parts[1:]),
+        state, budget, history=history, skill=skill, expert=expert,
+        step_state="\n\n".join(parts[1:]),
     )
+    step_max_rounds = expert.max_turns if (expert and expert.max_turns) else config.STEP_ROUNDS
     before = len(trace)
-    out = _drive(messages, budget, trace, config.STEP_ROUNDS, verbose,
-                 tag=f"step{step.id}", emit=emit, skill=skill,
+    out = _drive(messages, budget, trace, step_max_rounds, verbose,
+                 tag=f"step{step.id}", emit=emit, skill=effective_skill_filter,
+                 model=model, connectors=connectors,
                  context_packs=state.context_packs, run_controller=run_controller,
                  checkpoint_callback=checkpoint_callback,
                  operation_ledger=operation_ledger, tool_runtime=tool_runtime,
                  approved_action=approved_action, approval_id=approval_id, step=step,
                  ledger_adapter=ledger_adapter, run_guard=run_guard,
-                 lease_owner=lease_owner)
+                 lease_owner=lease_owner, event_sink=event_sink)
     tool_calls = sum(1 for t in trace[before:] if t.get("action") == "tool")
     step_result = (out["text"] or "").strip()[:STEP_RESULT_CHARS]
     missing_criteria = _missing_acceptance_criteria(step, result=step_result)
@@ -2114,11 +2223,11 @@ def _execute(
     return out
 
 
-def _direct_answer(messages, budget, trace, verbose=False, emit=None):
+def _direct_answer(messages, budget, trace, verbose=False, emit=None, model=None):
     """direct 档：不带工具清单，模型物理上不可能调工具。"""
     on_delta = (lambda chunk: emit({"type": "delta", "text": chunk})) if emit else None
     try:
-        turn = model_client.chat(messages, on_delta=on_delta)
+        turn = model_client.chat(messages, on_delta=on_delta, **_model_kwargs(model))
     except model_client.ModelError as err:
         return {"text": f"[回答失败] {err}", "rounds": 1, "stopped_by": "error"}
     _record_model_call(trace, turn, stage="direct", round_no=1, emit=emit)
@@ -2129,7 +2238,7 @@ def _direct_answer(messages, budget, trace, verbose=False, emit=None):
     return {"text": turn["text"] or "", "rounds": 1, "stopped_by": "done"}
 
 
-def _reflect(state, budget, trace, verbose=False, emit=None):
+def _reflect(state, budget, trace, verbose=False, emit=None, model=None):
     """REFLECT 动作：回头看一眼够不够。
 
     返回 ReflectionVerdict。enough 为 None 表示"没听清"（解析失败），
@@ -2139,7 +2248,7 @@ def _reflect(state, budget, trace, verbose=False, emit=None):
     messages = [{"role": "user", "content": prompt}]
     _record_prompt_pack(state, budget, messages, "reflect")
     try:
-        turn = model_client.chat(messages)
+        turn = model_client.chat(messages, **_model_kwargs(model))
     except model_client.ModelError as err:
         return ReflectionVerdict(
             enough=True, reason="反思不可用，按已完成处理", next_action="finish",
@@ -2190,7 +2299,7 @@ def _reflect(state, budget, trace, verbose=False, emit=None):
     return verdict
 
 
-def _replan(state, budget, trace, verbose=False, emit=None):
+def _replan(state, budget, trace, verbose=False, emit=None, model=None):
     """REPLAN 动作：只补没做的部分，不重复已完成步骤。"""
     verdict = _reflection_verdict_from_data(getattr(state, "last_reflection", None))
     missing_text = "；".join(verdict.missing)
@@ -2209,7 +2318,7 @@ def _replan(state, budget, trace, verbose=False, emit=None):
     messages = [{"role": "user", "content": prompt}]
     _record_prompt_pack(state, budget, messages, "replan")
     try:
-        turn = model_client.chat(messages)
+        turn = model_client.chat(messages, **_model_kwargs(model))
     except model_client.ModelError as err:
         if verbose:
             print(f"        [重规划] 调用失败：{err}")
@@ -2270,7 +2379,7 @@ def _replan(state, budget, trace, verbose=False, emit=None):
     return True
 
 
-def _summarize(state, budget, trace, verbose=False, emit=None):
+def _summarize(state, budget, trace, verbose=False, emit=None, model=None):
     """FINISH 动作：把各步结果汇总成给用户的答案（不能省，否则暴露中间产物）。"""
     if not state.plan:
         return getattr(state, "last_result", None) or ""
@@ -2290,7 +2399,7 @@ def _summarize(state, budget, trace, verbose=False, emit=None):
     _record_prompt_pack(state, budget, messages, "summary")
     on_delta = (lambda chunk: emit({"type": "delta", "text": chunk})) if emit else None
     try:
-        turn = model_client.chat(messages, on_delta=on_delta)
+        turn = model_client.chat(messages, on_delta=on_delta, **_model_kwargs(model))
         _record_model_call(trace, turn, stage="summary", emit=emit)
         budget.spend(turn["tokens"], stage="summary")
         return (turn["text"] or "").strip() or "\n".join(info_lines)
@@ -2314,7 +2423,7 @@ def _run_impl(
     user_text, history=None, resume_answer=None, verbose=True, emit=None, skill=None,
     session_id="", resume_run_id=None, owner_id="",
     tool_policy=None, history_summary=None, run_id_override=None,
-    effect_recovery: EffectRecoveryRegistry | None = None,
+    effect_recovery: EffectRecoveryRegistry | None = None, expert=None,
 ):
     """跑一轮完整的 Agent 循环。
 
@@ -2330,6 +2439,14 @@ def _run_impl(
     可 JSON 序列化的结构化反思结论；context_packs 提供分段估算与压缩报告。
     """
     started = time.time()
+    # 把 expert id 解析成 manifest；None 或解析不到都回退默认人设（SYSTEM_PROMPT）。
+    expert_manifest = expert_store.resolve_expert(expert)
+    # 专家的模型档位覆盖：(model_name, model_url)；专家未指定任一项时为 None，
+    # 由 _model_kwargs 展开成空 dict → 回落全局 config（行为与无专家时完全一致）。
+    model_override = (
+        (expert_manifest.model_name, expert_manifest.model_url)
+        if expert_manifest else None
+    )
     saved_run = checkpoint_store.load_checkpoint(resume_run_id) if resume_run_id else None
     if resume_run_id and saved_run is None:
         raise checkpoint_store.CheckpointError(f"没有找到运行 {resume_run_id} 的 checkpoint")
@@ -2349,18 +2466,27 @@ def _run_impl(
         else (run_id_override or "r" + uuid.uuid4().hex)
     )
     event_sink = EventSink(run_id=run_id, trace_id=trace_id, emit=emit)
+    # Wave 5：清空 RAG 检索累积，保证本运行只统计自己的检索（rag 是进程内单例）。
+    try:
+        tools.rag.get_default_service().reset_retrieval_log()
+    except Exception:
+        pass
     event_sink.emit("run_started", question=user_text)
     emit_event = event_sink.accept_legacy
     lease_owner_id = trace_id
     lease_acquired = False
     lease_guard = None
 
-    budget = Budget()
+    # 专家可收紧 token 预算（budget_tokens）；未指定则用全局 MAX_TOKENS_BUDGET。
+    budget = (
+        Budget(token_budget=expert_manifest.budget_tokens)
+        if (expert_manifest and expert_manifest.budget_tokens) else Budget()
+    )
     runtime_context = build_run_context(
         user_text,
         session_id=session_id,
         owner=owner_id,
-        workspace=str(tools.WORK_DIR.resolve()),
+        workspace=str(tools.get_work_dir().resolve()),
         token_budget=budget.token_budget,
         seconds_budget=int(budget.seconds_budget or 0),
         budget=budget,
@@ -2392,7 +2518,7 @@ def _run_impl(
         (history_summary or {}).get("version") or 0
     ) if isinstance(history_summary, dict) else 0
     state.history_summary = history_summary
-    project_scope_id = tools.WORK_DIR.resolve().as_posix().casefold()
+    project_scope_id = tools.get_work_dir().resolve().as_posix().casefold()
     try:
         state.memory_items = _recall_memories(
             owner_id, session_id, goal, project_scope_id=project_scope_id,
@@ -2735,6 +2861,15 @@ def _run_impl(
 
     score = _plan_score(user_text)
     event_sink.emit("mode_decided", mode=state.mode, complexity=score)
+    # Wave 5：发结构化 Skill 事件（覆盖 Skill 类别；Tool/Approval/Execution 已有对应事件）。
+    _effective_skills = []
+    if expert and getattr(expert, "skills", None):
+        _effective_skills = list(expert.skills)
+    elif skill:
+        _effective_skills = [skill]
+    for _sid in _effective_skills:
+        _svc_item = tools.skill_table().get(_sid) or {}
+        event_sink.emit("skill_invoked", skill_id=_sid, version=_svc_item.get("version", "1"))
     if verbose:
         print(f"[调度] 起步档位：{state.mode}（复杂度 {score}，阈值 {PLAN_THRESHOLD}）")
 
@@ -2775,7 +2910,8 @@ def _run_impl(
 
         # 第 3 层：规则判不出来，才花一次模型调用
         if action is None:
-            action, reason = _meta_llm(state, budget, trace, verbose, emit=emit_event)
+            action, reason = _meta_llm(state, budget, trace, verbose, emit=emit_event,
+                                       model=model_override)
             layer = LAYER_MODEL
 
         if verbose:
@@ -2798,6 +2934,7 @@ def _run_impl(
         if action == A_PLAN:
             plan_status = _make_plan(
                 state, lessons_text, budget, trace, verbose, emit=emit_event,
+                model=model_override,
             )
             _reset_task_ledger_adapter(state, run_id=run_id)
             if plan_status == "ok":
@@ -2808,10 +2945,12 @@ def _run_impl(
         elif action == A_EXECUTE:
             execution_out = _execute(
                 state, budget, trace, verbose, emit=emit_event, skill=skill, history=history,
+                model=model_override,
                 run_controller=run_controller, checkpoint_callback=persist_checkpoint,
                 operation_ledger=checkpoint_enabled,
                 tool_runtime=runtime, approved_action=approved_action,
                 run_guard=ensure_run_active, lease_owner=lease_owner_id,
+                expert=expert_manifest, event_sink=event_sink,
             )
             approved_action = None
             if execution_out is not None and execution_out.get("stopped_by") in (
@@ -2880,12 +3019,13 @@ def _run_impl(
                 state.last_verdict = None
 
         elif action == A_REFLECT:
-            _reflect(state, budget, trace, verbose, emit=emit_event)
+            _reflect(state, budget, trace, verbose, emit=emit_event, model=model_override)
             # 结论不在这里消费：下一轮 decide_action 会读 state.last_reflection
             # 来决定 REPLAN / FINISH / 交给第 3 层。这样"谁决定"只在一个地方。
 
         elif action == A_REPLAN:
-            if not _replan(state, budget, trace, verbose, emit=emit_event):
+            if not _replan(state, budget, trace, verbose, emit=emit_event,
+                           model=model_override):
                 stopped_by = "replan_empty"
                 state.finished = True
 
@@ -2929,7 +3069,8 @@ def _run_impl(
     elif stopped_by == "cancelled":
         answer = f"运行已取消：{cancel_requested_reason or 'user_requested'}。"
     elif stopped_by != "ask_user":
-        answer = _summarize(state, budget, trace, verbose, emit=emit_event)
+        answer = _summarize(state, budget, trace, verbose, emit=emit_event,
+                            model=model_override)
         if budget.reason() == "time_budget":
             answer = errors.MSG_TIME_BUDGET.format(seconds=config.MAX_SECONDS) + "\n\n" + answer
         elif budget.reason() == "token_budget":
@@ -3019,6 +3160,9 @@ def _run_impl(
     }
     if checkpoint_conflict is not None:
         finish_payload["checkpoint_conflict"] = checkpoint_conflict
+    # Wave 5：扫描最终回答，给被实际引用的检索来源发 citation_emitted。
+    if answer:
+        _emit_citations(event_sink, answer)
     event_sink.emit("run_finished", **finish_payload)
     outcome["run_events"] = [event.to_dict() for event in event_sink.events()]
     return outcome
@@ -3027,7 +3171,7 @@ def _run_impl(
 def run(
     user_text, history=None, resume_answer=None, verbose=True, emit=None, skill=None,
     session_id="", resume_run_id=None, owner_id="", tool_policy=None,
-    history_summary=None, run_id_override=None, effect_recovery=None,
+    history_summary=None, run_id_override=None, effect_recovery=None, expert=None,
 ):
     """在统一 worker 生命周期中运行 Agent，并回收租约 heartbeat。"""
     previous_guards = getattr(_lease_context, "guards", None)
@@ -3047,6 +3191,7 @@ def run(
             history_summary=history_summary,
             run_id_override=run_id_override,
             effect_recovery=effect_recovery,
+            expert=expert,
         )
     finally:
         for guard in reversed(_lease_context.guards):

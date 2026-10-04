@@ -83,6 +83,28 @@ def test_changed_page_observation_continues_instead_of_loop_stop():
     assert not any(item.get("action") == "loop_detected" for item in trace)
 
 
+def test_new_successful_read_observation_counts_as_progress_across_tools():
+    calls = []
+
+    def executor(name, args):
+        calls.append(name)
+        if name == "list_files":
+            return "目录下有 今日结论.md"
+        return "文件 今日结论.md 的内容：第一行正文"
+
+    outcome, _trace, events, fake = _drive([
+        {"tool_calls": [_tool_call("list", "list_files", dir="notes")]},
+        {"tool_calls": [_tool_call("read", "read_file", path="今日结论.md")]},
+        {"text": "已读取并完成回答"},
+    ], executor)
+
+    progress = [item for item in events if item["type"] == "progress_evaluated"]
+    assert calls == ["list_files", "read_file"]
+    assert progress[1]["classification"] == "repeat_with_progress"
+    assert outcome["stopped_by"] == "done"
+    assert len(fake.calls) == 3
+
+
 def test_retryable_failure_retries_within_runtime_budget_then_succeeds():
     calls = []
 

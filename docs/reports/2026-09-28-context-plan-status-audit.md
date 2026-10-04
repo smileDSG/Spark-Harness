@@ -125,3 +125,25 @@
 - 重载后同步更新 `RunStateController.state`，避免完成状态写回旧对象。
 - 自动重载回归通过；前端步骤展示和 controller 唯一写入口仍未完成。详见 `docs/reports/2026-09-29-task-ledger-cas-auto-recompute.md`。
 
+## 2026-10-04 追加审计（状态总表修正）
+
+2026-09-28 审计之后、本审计日期之前的改动以工作区代码和评测产物为准，状态总表作如下修正：
+
+| 方案模块 | 修正后状态 | 依据 |
+|---|---|---|
+| M08/M09 RAG | **部分完成 → 已接入 Agent Loop**（修正"未开始"的过期结论） | `rag/`（chunker/store/fusion/retriever/service 等）+ `tools.rag` 注册 `rag_search`，`agent_loop` 发 `rag_retrieved` 事件并按运行重置检索日志；评测 `data/rag_eval_baseline.json`（开发集 Recall@5 0.98）、`data/rag_eval_holdout.json`（holdout Recall@5 0.611）、`data/rag_eval_rerank.json`（重排后 MRR 0.872→0.898）；测试 6 个文件（test_rag* + test_eval_rag_retrieval）合计 97 项通过（含 subagents/release） |
+| 多 Agent 编排 | 新增 M11 Subagent 运行器骨架 | `subagents/`（线程级隔离、并行调度、冲突检测、evidence 验收；非进程沙箱，执行函数由调用方注入） |
+| 发布治理 | 新增 M15 治理链骨架 | `release/`（候选→隔离评测→安全门→人工审批→发布/回滚状态机，`publish()` 三证缺一即拒） |
+| 事件/SSE | Wave 5 结构化事件 | `run_events.py` 增加 `skill_invoked` / `rag_retrieved` / 引用事件的 legacy SSE 投影；`run_event_buffer.py` 与流恢复切片 |
+
+同期（2026-10-01~10-02）落在 Context/Memory 方案之外、但共享能力登记表的扩展层：
+
+- 技能市场（`skill_store.py` + `docs/skills-market.md`）、连接器（`connector_manager.py` /
+  `connector_source.py` / `connectors/shell` + `docs/connectors.md`）、专家层 Phase 1/1.5
+  （`expert_store.py` + `docs/experts.md`：人设 + 技能收窄 + 模型档位 + token 预算 + 连接器收窄）。
+- 移动端工作根隔离（`workroot_store.py`、`user_work_roots` 表 + `test_workroot_isolation.py`）。
+- 边界：专家/连接器存储层无独立单测，依据 2026-10-02 的 API 烟测与运行日志。
+
+其他主题的当前状态仍以各自方案文档为准；延迟 benchmark 的失败审计与 answer_quality
+标注见 `docs/reports/2026-10-04-latency-failed-trace-audit.md`。
+

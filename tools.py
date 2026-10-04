@@ -30,10 +30,15 @@ write_note 只会新建、不许覆盖，所以这件事当时**根本做不到*
 import fnmatch
 import hashlib
 import re
+from contextlib import contextmanager
+from contextvars import ContextVar
 from datetime import datetime
 from pathlib import Path
 
 import config
+import rag
+import skill_store
+import python_runtime
 
 # ---------- 安全底线：硬规矩写在这里，模型说什么都不能越 ----------
 
@@ -43,9 +48,30 @@ NOTES_ROOT = (PROJECT_DIR / config.NOTES_ROOT).resolve()
 # 访问根：手机端能浏览/读/下载/上传的范围，可配多个（见 config.ACCESS_ROOTS）。
 # 未配置则退回笔记根，与旧版一致。手机上看到的"虚拟根"就是这组根的列表。
 ACCESS_ROOTS = config.ACCESS_ROOTS or [NOTES_ROOT]
-# 工作根：agent 只能在这个目录内改动（MVP 的"任务点"）。默认=notes，即未选任务点时不放开。
-# 模块级可变，由 set_work_root() 切换；MVP 用全局单一值（单账号自用），多用户隔离放 V2。
+# 工作根：Agent 每次运行绑定自己的目录；CLI 和旧调用默认仍使用笔记根。
 WORK_DIR = NOTES_ROOT
+_RUN_WORK_DIR: ContextVar[Path | None] = ContextVar("spark_run_work_dir", default=None)
+
+
+def get_work_dir() -> Path:
+    """Return this run's work root, falling back to the legacy process default."""
+    return _RUN_WORK_DIR.get() or WORK_DIR
+
+
+@contextmanager
+def use_work_dir(path):
+    """Bind a validated work root to the current execution context."""
+    root = Path(path).resolve()
+    if not root.is_dir() or not (
+        root == NOTES_ROOT
+        or any(root == allowed or allowed in root.parents for allowed in ACCESS_ROOTS)
+    ):
+        raise ToolError("工作目录不存在或不在允许访问范围内。")
+    token = _RUN_WORK_DIR.set(root)
+    try:
+        yield root
+    finally:
+        _RUN_WORK_DIR.reset(token)
 
 ALLOWED_SUFFIXES = {
     ".md", ".txt", ".py", ".json", ".csv", ".log",            # 原有文本
@@ -72,7 +98,7 @@ def _normalize_rel(raw_path):
     否则会变成 notes/notes/计划.md 这种找不到的路径。
     """
     text = str(raw_path).strip().replace("\\", "/")
-    root_name = WORK_DIR.name
+    root_name = get_work_dir().name
     if text == root_name:
         return ""
     if text.startswith(root_name + "/"):
@@ -89,12 +115,13 @@ def _safe_path(raw_path, must_exist=True):
     if raw_path is None or not str(raw_path).strip():
         raise ToolError("缺少 path 参数：请提供文件路径，例如 计划.md")
 
-    candidate = (WORK_DIR / _normalize_rel(raw_path)).resolve()
+    work_dir = get_work_dir()
+    candidate = (work_dir / _normalize_rel(raw_path)).resolve()
 
     # 判断是否在允许目录内：要么就是根目录本身，要么根目录是它的上级之一
-    if candidate != WORK_DIR and WORK_DIR not in candidate.parents:
+    if candidate != work_dir and work_dir not in candidate.parents:
         raise ToolError(
-            f"路径超出允许范围。只能访问 {WORK_DIR} 目录内的文件，请换一个路径。"
+            f"路径超出允许范围。只能访问 {work_dir} 目录内的文件，请换一个路径。"
         )
 
     if candidate.suffix.lower() not in ALLOWED_SUFFIXES:
@@ -115,9 +142,10 @@ def _safe_path(raw_path, must_exist=True):
 def _safe_dir(raw_dir):
     """同样检查，只不过这次要的是一个目录。"""
     text = _normalize_rel(raw_dir) if raw_dir else ""
-    candidate = (WORK_DIR / text).resolve()
-    if candidate != WORK_DIR and WORK_DIR not in candidate.parents:
-        raise ToolError(f"目录超出允许范围。只能访问 {WORK_DIR} 内的目录。")
+    work_dir = get_work_dir()
+    candidate = (work_dir / text).resolve()
+    if candidate != work_dir and work_dir not in candidate.parents:
+        raise ToolError(f"目录超出允许范围。只能访问 {work_dir} 内的目录。")
     if not candidate.is_dir():
         raise ToolError(f"目录不存在：{text or '.'}。")
     return candidate
@@ -230,7 +258,7 @@ def _access_path(raw_path, must_exist=True):
 
 def _work_root_label() -> str:
     """工作根的人类可读标签（供前端展示）。"""
-    return access_rel(WORK_DIR)
+    return access_rel(get_work_dir())
 
 
 def set_work_root(rel_dir=""):
@@ -284,14 +312,15 @@ def _clip(text, limit=30):
 
 def tool_list_files(dir=""):
     """看看目录里有哪些文件（只看这一层，不往里钻）。"""
+    work_dir = get_work_dir()
     target = _safe_dir(dir)
     entries = sorted(target.iterdir(), key=lambda p: (p.is_file(), p.name.lower()))
     if not entries:
-        return f"目录 {target.relative_to(WORK_DIR) or '.'} 是空的。"
+        return f"目录 {target.relative_to(work_dir) or '.'} 是空的。"
 
-    lines = [f"目录 {(target.relative_to(WORK_DIR))!s} 下共有 {len(entries)} 项："]
+    lines = [f"目录 {(target.relative_to(work_dir))!s} 下共有 {len(entries)} 项："]
     for item in entries:
-        rel = item.relative_to(WORK_DIR)
+        rel = item.relative_to(work_dir)
         if item.is_dir():
             lines.append(f"  [文件夹] {rel}/")
         else:
@@ -318,7 +347,7 @@ def tool_read_file(path, max_lines=MAX_READ_LINES):
             f"\n\n[注意：内容已被截断，以上只是前 {max_lines} 行，"
             f"全文共 {len(all_lines)} 行]"
         )
-    return f"文件 {file_path.relative_to(WORK_DIR)} 的内容：\n\n{body}"
+    return f"文件 {file_path.relative_to(get_work_dir())} 的内容：\n\n{body}"
 
 
 def tool_glob_files(pattern="*.md", dir=""):
@@ -341,7 +370,7 @@ def tool_glob_files(pattern="*.md", dir=""):
         if len(hits) >= MAX_GLOB_HITS:
             truncated = True
             break
-        hits.append((item.relative_to(WORK_DIR), item.stat().st_size))
+        hits.append((item.relative_to(get_work_dir()), item.stat().st_size))
 
     if not hits:
         return (f"没有找到匹配「{pattern}」的文件。"
@@ -399,7 +428,7 @@ def tool_search_files(keyword, max_results=10, dir="", regex=False):
             continue
         for line_no, line in enumerate(content.splitlines(), start=1):
             if matcher(line):
-                rel = file_path.relative_to(WORK_DIR)
+                rel = file_path.relative_to(get_work_dir())
                 hits.append(f"{rel} 第 {line_no} 行：{line.strip()}")
                 if len(hits) >= MAX_SEARCH_HITS:
                     break
@@ -418,6 +447,73 @@ def tool_search_files(keyword, max_results=10, dir="", regex=False):
     return result
 
 
+def tool_rag_search(query, max_results=8):
+    """在本地笔记知识库里做语义检索，返回带出处（文件名+行号）的片段。
+
+    与 search_files 的区别：search_files 是关键词字面扫描；rag_search 走索引，
+    能命中"同义/近义"的中文短问句，并给每个片段标 [C#] 出处便于引用。
+    """
+    if query is None or not str(query).strip():
+        raise ToolError("缺少 query 参数：请描述你想找的内容，例如 怎么插入图片。")
+    try:
+        top_k = int(max_results)
+    except (TypeError, ValueError):
+        top_k = 8
+    result = rag.get_default_service().build_context(str(query), top_k=top_k, max_chars=3000)
+    if not result:
+        return "没有在笔记库里找到相关内容（已尝试语义检索）。可以换个说法，或用 search_files 按关键词搜索。"
+    return result["packed"]
+
+
+def tool_run_python(script_path=None, code=None, timeout_seconds=30, args=None):
+    """在受限制的工作区内运行一段 Python 脚本（端侧执行边界 + 人工审批）。
+
+    这是 Wave 4 的执行闭环：模型可以生成并运行脚本（T8 写脚本统计、T9 修脚本重跑），
+    但所有执行都被锁在 WORK_DIR 内、有超时与输出上限、走审批（strict 下 ask）。
+    运行结果（含 stderr）会回喂给模型，支持「报错 -> 修复 -> 重跑」。
+
+    与 shell/系统命令的区别：这里只跑 Python，且路径、超时、输出、环境都被宿主边界锁死，
+    不是开放的系统 shell。
+    """
+    if not script_path and not code:
+        raise ToolError("缺少 script_path 或 code：请告诉我运行哪个脚本，或直接给出要执行的代码。")
+    try:
+        timeout = int(timeout_seconds) if timeout_seconds else 30
+    except (TypeError, ValueError):
+        timeout = 30
+    if timeout <= 0 or timeout > 300:
+        timeout = 30
+
+    work = get_work_dir().resolve()
+    if code:
+        # 内联代码：落到 workspace 内一个带时间戳的脚本，可审计、可重跑。
+        ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+        target = work / f"_run_python_{ts}.py"
+        target.write_text(str(code), encoding="utf-8")
+    else:
+        target = Path(str(script_path))
+        if not target.is_absolute():
+            target = work / target
+        target = target.resolve()
+        # 入口路径限制：脚本必须在 WORK_DIR 内（run_python 内部还会再校验一次）。
+        try:
+            target.relative_to(work)
+        except ValueError:
+            raise ToolError("脚本路径不在允许的工作区内，已拒绝执行。")
+        if not target.is_file():
+            raise ToolError(f"找不到脚本文件：{script_path}")
+
+    argv = [str(target)]
+    if args:
+        argv.extend(str(a) for a in (args if isinstance(args, (list, tuple)) else [args]))
+    result = python_runtime.run_python(
+        argv,
+        cwd=work,
+        limits=python_runtime.RunLimits(workspace_root=work, timeout_seconds=timeout),
+    )
+    return result.to_text()
+
+
 # ---------- 写类工具 ----------
 
 
@@ -429,8 +525,9 @@ def tool_write_note(title, content):
         raise ToolError("缺少 content 参数：请提供笔记正文。")
 
     safe_name = re.sub(r'[\\/:*?"<>|]', "_", str(title).strip())
-    file_path = (WORK_DIR / f"{safe_name}.md").resolve()
-    if WORK_DIR not in file_path.parents:
+    work_dir = get_work_dir()
+    file_path = (work_dir / f"{safe_name}.md").resolve()
+    if work_dir not in file_path.parents:
         raise ToolError("文件名不合法，请换一个标题。")
     if file_path.exists():
         raise ToolError(
@@ -440,7 +537,7 @@ def tool_write_note(title, content):
 
     stamp = datetime.now().strftime("%Y-%m-%d %H:%M")
     _write_text(file_path, f"# {safe_name}\n\n> 创建时间：{stamp}\n\n{content}\n")
-    return f"已新建笔记：{file_path.relative_to(WORK_DIR)}"
+    return f"已新建笔记：{file_path.relative_to(work_dir)}"
 
 
 def tool_append_file(path, content):
@@ -460,7 +557,7 @@ def tool_append_file(path, content):
 
     _write_text(file_path, body)
     action = "追加到" if existed else "新建并写入"
-    return f"已{action}：{file_path.relative_to(WORK_DIR)}"
+    return f"已{action}：{file_path.relative_to(get_work_dir())}"
 
 
 def tool_edit_file(path, old_text, new_text):
@@ -487,7 +584,7 @@ def tool_edit_file(path, old_text, new_text):
     count = text.count(str(old_text))
     if count == 0:
         raise ToolError(
-            f"在 {file_path.relative_to(WORK_DIR)} 里找不到这段原文（{_clip(old_text)}）。"
+            f"在 {file_path.relative_to(get_work_dir())} 里找不到这段原文（{_clip(old_text)}）。"
             f"请先用 read_file 看清原文再改，注意标点和空格要完全一致。"
         )
     if count > 1:
@@ -501,7 +598,7 @@ def tool_edit_file(path, old_text, new_text):
 
     delta = len(new_content) - len(text)
     sign = "+" if delta >= 0 else ""
-    return (f"已修改 {file_path.relative_to(WORK_DIR)}："
+    return (f"已修改 {file_path.relative_to(get_work_dir())}："
             f"把「{_clip(old_text)}」改成「{_clip(new_text)}」（{sign}{delta} 字符）")
 
 
@@ -510,7 +607,7 @@ def file_effect(name, args, work_root):
     if name not in {"write_note", "edit_file", "append_file"}:
         return None
     root = Path(work_root).resolve()
-    if root != WORK_DIR.resolve():
+    if root != get_work_dir().resolve():
         return None
     if name == "write_note":
         title = str(args.get("title") or "").strip()
@@ -617,6 +714,24 @@ REGISTRY = {
         },
         "func": tool_search_files,
     },
+    "rag_search": {
+        "spec": {
+            "name": "rag_search",
+            "description": (
+                "在本地笔记知识库里做语义检索，返回带出处（文件名+行号）的片段。"
+                "当用户问「某件事笔记里怎么写的」「有没有讲过 XX」这类需要翻资料的问题时使用。"
+                "普通闲聊不要用。"
+            ),
+            "parameters": {
+                "query": {"type": "string",
+                          "description": "要找的内容描述（必填），例如 怎么插入图片"},
+                "max_results": {"type": "integer",
+                                "description": "最多返回几条（选填），默认 8"},
+            },
+            "required": ["query"],
+        },
+        "func": tool_rag_search,
+    },
     "write_note": {
         "spec": {
             "name": "write_note",
@@ -667,6 +782,29 @@ REGISTRY = {
         },
         "func": tool_append_file,
     },
+    "run_python": {
+        "spec": {
+            "name": "run_python",
+            "description": (
+                "在工作区内运行一段 Python 脚本，返回 stdout/stderr/退出码/是否超时。"
+                "用于「写个脚本统计/处理文件」「运行脚本并报告结果」「脚本报错就修好再跑」这类闭环任务。"
+                "只能在 WORK_DIR 内运行、有超时与输出上限；strict 模式下需要你确认后才执行。"
+                "不要用来执行系统命令或访问工作区外的文件。"
+            ),
+            "parameters": {
+                "script_path": {"type": "string",
+                               "description": "要运行的脚本路径（相对 WORK_DIR 或绝对且在 WORK_DIR 内），二选一必填"},
+                "code": {"type": "string",
+                         "description": "直接给出要执行的 Python 代码（会落到 WORK_DIR 内临时脚本），与 script_path 二选一"},
+                "timeout_seconds": {"type": "integer",
+                                   "description": "超时秒数（选填，默认 30，上限 300）"},
+                "args": {"type": "array",
+                         "description": "传给脚本的命令行参数（选填），例如 [\"alpha\", \"beta\"]"},
+            },
+            "required": [],
+        },
+        "func": tool_run_python,
+    },
 }
 
 
@@ -700,41 +838,196 @@ SKILLS = {
 DEFAULT_SKILL = "general"
 
 
+def known_tool_names():
+    """宿主认识的全部工具名。技能安装时用它校验 allowed_tools 只能缩窄、不能扩权。
+
+    要把**已启用的连接器工具**也算进来（mcp__<id>__<tool>），否则：
+    连接器是在 main.py 的 startup 事件里加载的（晚于本模块导入），
+    此时 REGISTRY 里还没有 mcp__* —— 技能包声明 shell 就会被判成"宿主不存在的工具"，
+    于是任何需要终端的技能都装不上。这里显式向 connector_manager 要一次清单，
+    避开那个时序坑。加载器不在时（纯脚本、单元测试）退回内置工具即可。
+    """
+    names = set(REGISTRY)
+    try:
+        import connector_manager
+        names |= connector_manager.bundled_tool_names()
+    except Exception:
+        pass
+    return names
+
+
+def skill_table():
+    """内置技能 + 已安装技能合成一张表：id → 统一结构的技能条目。
+
+    内置技能写在上面的 SKILLS 里（跟着代码升级，不可卸载）；
+    后装的技能放在 skills/ 目录（见 skill_store.py），可装可卸。
+    重名在安装环节就被拦下，所以这里直接合并即可。
+    """
+    table = {}
+    for sid, item in SKILLS.items():
+        table[sid] = {
+            "id": sid,
+            "name": item["name"],
+            "description": item["description"],
+            "when_to_use": item.get("when_to_use", ""),
+            "tools": item["tools"],
+            "system_prompt": item["system_prompt"],
+            "source": "builtin",
+            "version": "1",
+            "path": "",
+        }
+    for item in skill_store.load_installed(known_tools=known_tool_names()):
+        table[item["id"]] = {**item, "source": "installed"}
+    return table
+
+
+def _public_skill(item):
+    """给前端的技能条目：名称/说明/来源/工具范围，不给提示词正文。"""
+    return {
+        "id": item["id"],
+        "name": item["name"],
+        "description": item["description"],
+        "when_to_use": item.get("when_to_use", ""),
+        "source": item.get("source", "builtin"),
+        "version": item.get("version", "1"),
+        "tools": item["tools"],
+    }
+
+
 def get_skills():
-    """给前端展示的技能列表：只要 id / 名称 / 一句话说明，不给工具细节。"""
-    return [
-        {"id": sid, "name": s["name"], "description": s["description"]}
-        for sid, s in SKILLS.items()
-    ]
+    """给前端展示的技能列表（内置在前、后装的在后）。"""
+    return [_public_skill(item) for item in skill_table().values()]
 
 
 def is_valid_skill(skill):
-    return skill is None or skill in SKILLS
+    return skill is None or skill in skill_table()
 
 
 def get_skill_prompt(skill):
-    """技能附带的系统提示词；无技能或通用助手时返回空串。"""
-    if skill in SKILLS:
-        return SKILLS[skill]["system_prompt"]
-    return ""
+    """技能附带的系统提示词；无技能、通用助手、陌生技能都返回空串。"""
+    item = skill_table().get(skill)
+    return item["system_prompt"] if item else ""
+
+
+def get_skill_tools(skill):
+    """技能允许的工具集合；None = 不额外缩窄。
+
+    技能只能缩窄：这里返回的名单必须和宿主 REGISTRY 取交集，
+    技能包声明了不存在的工具会在安装时就被拒，跑起来不会再扩权。
+
+    skill 也接受「技能 id 列表」（专家启用多技能时用）：返回各技能
+    allowed_tools 的并集；只要其中一个技能是 None（不缩窄），整体就返回
+    None（不限制）—— 专家只能缩窄，不能比它启用的任一技能更宽。
+    """
+    if skill is None:
+        return None
+    if isinstance(skill, (list, tuple, set)):
+        items = list(skill)
+        if not items:
+            return None
+        union: set[str] = set()
+        for s in items:
+            allowed = get_skill_tools(s)
+            if allowed is None:
+                # 任一技能声明"全部工具" → 并集整体不限制
+                return None
+            union |= allowed
+        return union
+    item = skill_table().get(skill)
+    if not item:
+        return None
+    allowed = item["tools"]
+    return None if allowed is None else set(allowed)
+
+
+def get_skill_prompts_union(skill_ids):
+    """把多个技能的提示词拼成一段（专家启用多技能时并入系统提示）。"""
+    parts = []
+    for s in skill_ids or []:
+        text = get_skill_prompt(s)
+        if text:
+            parts.append(text)
+    return "\n\n".join(parts)
+
+
+# ---------- 技能包安装 / 卸载（本地安装，见 skill_store.py） ----------
+
+
+def _install_source(raw_path):
+    """安装源解析：必须是访问根内的一个目录，或一个 .zip 文件。
+
+    复用手机端文件浏览同一套访问根边界 —— 不允许从系统任意目录装东西。
+    """
+    if raw_path is None or not str(raw_path).strip():
+        raise ToolError("缺少 path 参数：请给出技能包所在的目录或 zip 路径。")
+    head, rest = _split_access_rel(raw_path)
+    root = _find_root(head)
+    if root is None or not rest:
+        raise ToolError(f"路径不完整：请给出「根/目录」，例如 E:/我的技能包")
+    candidate = (root / rest).resolve()
+    if not _within_access(candidate):
+        raise ToolError(f"路径超出允许范围。只能从 {head} 内的目录安装技能。")
+    if candidate.is_dir():
+        return candidate
+    if candidate.is_file() and candidate.suffix.lower() == ".zip":
+        size = candidate.stat().st_size
+        if size > skill_store.MAX_PACKAGE_BYTES:
+            raise ToolError(
+                f"压缩包太大（{round(size / 1000, 1)} KB），"
+                f"上限 {round(skill_store.MAX_PACKAGE_BYTES / 1_000_000, 1)} MB。"
+            )
+        return candidate
+    raise ToolError("技能包只能是：一个目录（里面放 SKILL.md），或一个 .zip 压缩包。")
+
+
+def install_skill_from_path(raw_path):
+    """从访问根内的目录 / zip 安装技能包，返回给前端的技能条目。"""
+    source = _install_source(raw_path)
+    kwargs = {"known_tools": known_tool_names(), "reserved_ids": set(SKILLS)}
+    info = (skill_store.install_from_dir(source, **kwargs) if source.is_dir()
+            else skill_store.install_from_zip(source, **kwargs))
+    return _public_skill({**info, "source": "installed"})
+
+
+def install_skill_from_zip_bytes(data):
+    """从上传的 zip 安装技能包（Web 端"上传技能包"走这条路）。"""
+    info = skill_store.install_from_zip_bytes(
+        data, known_tools=known_tool_names(), reserved_ids=set(SKILLS)
+    )
+    return _public_skill({**info, "source": "installed"})
+
+
+def uninstall_skill(skill_id):
+    """卸载后装的技能；内置技能不给卸。"""
+    if skill_id in SKILLS:
+        raise ToolError(f"「{SKILLS[skill_id]['name']}」是内置技能，不能卸载。")
+    skill_store.uninstall(skill_id)
 
 
 # ---------- 对外只暴露这几个函数 ----------
 
 
-def get_tool_specs(skill=None):
+def get_tool_specs(skill=None, connectors=None):
     """把花名册整理成模型认识的标准格式，交给连接器发出去。
 
     skill：按技能过滤工具。None / general 返回全部；其他技能只返回
     该技能名下的工具子集（模型看不到别的工具，就不会去调）。
+    connectors：按连接器过滤外部工具。None / 空列表 = 不收窄（专家未指定
+    连接器时，所有已启用连接器都可见，与技能语义一致）；非空时只保留
+    `mcp__<id>__*` 中 <id> 在 connectors 里的工具。
     """
-    allowed = None
-    if skill in SKILLS:
-        allowed = SKILLS[skill]["tools"]
+    allowed = get_skill_tools(skill) if skill is not None else None
+    connector_set = set(connectors) if connectors else None
     specs = []
     for item in REGISTRY.values():
-        if allowed is not None and item["spec"]["name"] not in allowed:
+        name = item["spec"]["name"]
+        if allowed is not None and name not in allowed:
             continue
+        # 连接器工具收窄：mcp__<id>__<tool> 只保留指定连接器的
+        if connector_set is not None and name.startswith("mcp__"):
+            conn_id = name.split("__", 2)[1] if name.count("__") >= 2 else ""
+            if conn_id not in connector_set:
+                continue
         spec = item["spec"]
         specs.append(
             {

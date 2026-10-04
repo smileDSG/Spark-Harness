@@ -10,6 +10,9 @@
   /ask             —— 单纯问模型一句（不走工具、不记历史）
   /agent           —— 走完整 Agent 循环，带会话记忆（模型自己决定调哪个工具）
   /agent/jobs      —— 提交可恢复的异步 Agent job，按 job_id 查询/取消
+  /skills          —— 技能清单（内置 + 已安装）
+  /skills/install  —— 从本地目录/zip 安装技能包；/skills/install/upload 收上传的 zip
+  /skills/{id}     —— 卸载后装的技能（DELETE）
   /sessions        —— 看看自己有哪些会话
   /traces          —— 看看最近几次请求是怎么跑的（黑匣子）
   /traces/{id}     —— 看某一次请求的完整过程
@@ -28,13 +31,18 @@
 """
 
 import json
+import secrets
 import queue
 import threading
+import time
 import uuid
+import re
+from html import escape
+from html.parser import HTMLParser
 from pathlib import Path
 
 from fastapi import Depends, FastAPI, File, Form, HTTPException, Request, UploadFile
-from fastapi.responses import FileResponse, JSONResponse, StreamingResponse
+from fastapi.responses import FileResponse, HTMLResponse, JSONResponse, Response, StreamingResponse
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel
@@ -46,9 +54,14 @@ import config
 import errors
 import model_client
 import memory_store
+import run_event_buffer
 from run_events import project_worker_job_events
 import session_store
+import skill_store
+import expert_store
 import tools
+import workroot_store
+import connector_manager
 import tracer as trace_store
 from worker_supervisor import (
     PersistentWorkerSupervisor,
@@ -59,6 +72,131 @@ from worker_supervisor import (
 
 app = FastAPI(title="Spark-X2.5 本地助手")
 
+_PREVIEW_TTL_SECONDS = 15 * 60
+_PREVIEW_SUFFIXES = {
+    ".html", ".js", ".mjs", ".css", ".json", ".svg", ".png", ".jpg",
+    ".jpeg", ".gif", ".webp", ".ico", ".woff", ".woff2", ".ttf", ".otf",
+    ".wasm", ".txt",
+}
+_preview_lock = threading.Lock()
+_preview_scopes: dict[str, tuple[str, Path, float]] = {}
+
+
+def _issue_preview_token(owner: str, root: Path) -> str:
+    token = secrets.token_urlsafe(32)
+    now = time.monotonic()
+    with _preview_lock:
+        expired = [key for key, (_, _, deadline) in _preview_scopes.items() if deadline <= now]
+        for key in expired:
+            del _preview_scopes[key]
+        if len(_preview_scopes) >= 1000:
+            oldest = min(_preview_scopes, key=lambda key: _preview_scopes[key][2])
+            del _preview_scopes[oldest]
+        _preview_scopes[token] = (owner, root.resolve(), now + _PREVIEW_TTL_SECONDS)
+    return token
+
+
+def _resolve_preview_asset(token: str, asset_path: str = "") -> Path:
+    now = time.monotonic()
+    with _preview_lock:
+        scope = _preview_scopes.get(token)
+        if scope is not None and scope[2] <= now:
+            del _preview_scopes[token]
+            scope = None
+    if scope is None:
+        raise HTTPException(status_code=404, detail="预览链接无效或已过期")
+
+    _, root, _ = scope
+    raw = (asset_path or "").replace("\\", "/")
+    parts = [part for part in raw.split("/") if part]
+    if any(part in {".", ".."} or part.startswith(".") for part in parts):
+        raise HTTPException(status_code=404, detail="预览文件不存在")
+    if not parts:
+        target = root / "index.html"
+    else:
+        target = (root.joinpath(*parts)).resolve()
+        if root not in target.parents and target != root:
+            raise HTTPException(status_code=404, detail="预览文件不存在")
+        if target.is_dir():
+            target = target / "index.html"
+        elif not target.exists() and not Path(raw).suffix:
+            target = root / "index.html"
+        elif target.suffix.lower() not in _PREVIEW_SUFFIXES:
+            raise HTTPException(status_code=404, detail="预览文件不存在")
+    target = target.resolve()
+    if root not in target.parents or not target.is_file():
+        raise HTTPException(status_code=404, detail="预览文件不存在")
+    return target
+
+
+class _PreviewMarkupRewriter(HTMLParser):
+    """Rewrite root-relative HTML asset links beneath the scoped preview URL."""
+
+    def __init__(self, prefix: str):
+        super().__init__(convert_charrefs=False)
+        self.prefix = prefix
+        self.output: list[str] = []
+
+    def _tag(self, tag, attrs, closed=False):
+        rendered = []
+        for name, value in attrs:
+            if value is not None and name.lower() in {"src", "href", "action", "poster"}:
+                if value.startswith("/") and not value.startswith("//"):
+                    value = self.prefix + value.lstrip("/")
+            rendered.append(
+                name if value is None else f'{name}="{escape(value, quote=True)}"'
+            )
+        suffix = " />" if closed else ">"
+        self.output.append("<" + tag + (" " + " ".join(rendered) if rendered else "") + suffix)
+
+    def handle_starttag(self, tag, attrs):
+        self._tag(tag, attrs)
+
+    def handle_startendtag(self, tag, attrs):
+        self._tag(tag, attrs, closed=True)
+
+    def handle_endtag(self, tag):
+        self.output.append(f"</{tag}>")
+
+    def handle_data(self, data):
+        self.output.append(data)
+
+    def handle_entityref(self, name):
+        self.output.append(f"&{name};")
+
+    def handle_charref(self, name):
+        self.output.append(f"&#{name};")
+
+    def handle_comment(self, data):
+        self.output.append(f"<!--{data}-->")
+
+    def handle_decl(self, decl):
+        self.output.append(f"<!{decl}>")
+
+    def unknown_decl(self, data):
+        self.output.append(f"<![{data}]>")
+
+    def rewrite(self, markup: str) -> str:
+        self.feed(markup)
+        self.close()
+        return "".join(self.output)
+
+
+def _rewrite_preview_css(css: str, prefix: str) -> str:
+    """Keep root-relative CSS assets inside the token-scoped preview root."""
+    css = re.sub(
+        r"url\(\s*(['\"]?)/([^)'\"\s]+)\1\s*\)",
+        lambda match: f"url({match.group(1)}{prefix}{match.group(2)}{match.group(1)})",
+        css,
+        flags=re.IGNORECASE,
+    )
+    return re.sub(
+        r"(@import\s+['\"])/([^'\"]+)(['\"])",
+        lambda match: f"{match.group(1)}{prefix}{match.group(2)}{match.group(3)}",
+        css,
+        flags=re.IGNORECASE,
+    )
+
 
 @app.on_event("startup")
 def _cleanup_trace_retention():
@@ -67,6 +205,15 @@ def _cleanup_trace_retention():
         trace_store.cleanup_old()
     except Exception as err:
         print(f"[trace] 启动清理失败（不影响服务）：{type(err).__name__}: {err}")
+    # 启动连接器：只有 ENABLED_CONNECTORS 点名的才加载；失败不阻断启动。
+    try:
+        loaded = connector_manager.load_all()
+        if loaded:
+            print(f"[connectors] 共加载 {len(loaded)} 个连接器：{', '.join(loaded)}")
+        else:
+            print("[connectors] 未启用任何连接器（ENABLED_CONNECTORS 为空）")
+    except Exception as err:  # noqa: BLE001
+        print(f"[connectors] 启动加载失败（不影响服务）：{type(err).__name__}: {err}")
 
 # 允许跨域：本地应用，任何来源都放行。
 # 这样即使前端页面不是从 5174 打开的（比如嵌在别的预览面板里），也能直连 8000 的接口。
@@ -93,8 +240,12 @@ class AgentRequest(BaseModel):
     text: str
     session_id: str | None = None   # 不传就自动新建一个会话，编号会在返回里给你
     skill: str | None = None        # 技能 id（见 /skills）；不传=通用助手
+    expert: str | None = None       # 专家 id（见 /experts）；不传=默认专家
     resume_run_id: str | None = None
     resume_answer: str | None = None
+    # ---- Wave 5 子项5：SSE 断线续传 ----
+    stream_run_id: str | None = None    # 续传用：复用已有 run_id（不重新执行）
+    last_seq: int | None = None         # 续传用：只重放 seq > last_seq 的事件
 
 
 class AgentJobRequest(AgentRequest):
@@ -211,8 +362,108 @@ def health():
 
 @app.get("/skills")
 def skills(user: dict = Depends(require_user)):
-    """技能列表（登录后可见）。前端拿它渲染技能选择器，agent 请求里带上 skill id。"""
+    """技能列表（登录后可见）。前端拿它渲染技能选择器和技能市场。
+
+    列表 = 内置技能 + 已安装技能，每项带 source（builtin / installed）供前端区分。
+    """
     return {"skills": tools.get_skills(), "default": tools.DEFAULT_SKILL}
+
+
+@app.get("/experts")
+def experts(user: dict = Depends(require_user)):
+    """专家列表（登录后可见）。前端拿它渲染专家选择器。
+
+    列表 = EXPERTS_ROOT 下所有合法专家；default = config.DEFAULT_EXPERT。
+    """
+    return {"experts": expert_store.get_experts(), "default": config.DEFAULT_EXPERT}
+
+
+class SkillInstallRequest(BaseModel):
+    path: str      # 访问根内的目录或 .zip 路径，例如 "E:/我的技能包"
+
+
+@app.get("/plugins")
+def list_plugins(user: dict = Depends(require_user)):
+    """预置插件货架（登录后可见）。
+
+    返回 skills/plugins/ 下能一键安装的能力包，每条带 name/description/when_to_use
+    和 installed 标记。已安装技能来自 skills/<id>/，与货架目录物理分开。
+    """
+    try:
+        installed = {s["id"] for s in tools.get_skills()}
+    except Exception:
+        installed = set()
+    return {
+        "plugins": skill_store.list_bundled(
+            known_tools=tools.known_tool_names(), installed_ids=installed
+        )
+    }
+
+
+@app.post("/plugins/{plugin_id}/install")
+def install_plugin(plugin_id: str, user: dict = Depends(require_user)):
+    """把预置插件装进已安装技能（点一下「添加」走这里）。
+
+    走的是和本地安装完全相同的校验链：提示词 + 工具子集，包内不含可执行内容。
+    """
+    if not skill_store._ID_RE.match(plugin_id):
+        raise HTTPException(status_code=400, detail=f"插件 id 不合法：{plugin_id}")
+    source = skill_store.BUNDLED_DIR / plugin_id
+    if not source.is_dir():
+        raise HTTPException(status_code=404, detail=f"没有这个预置插件：{plugin_id}")
+    try:
+        return {"ok": True, "skill": tools.install_skill_from_path(str(source))}
+    except tools.ToolError as err:
+        raise _tool_error(err)
+    except skill_store.SkillError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+
+
+@app.post("/skills/install")
+def install_skill(req: SkillInstallRequest, user: dict = Depends(require_user)):
+    """从本地目录 / zip 安装技能包（手机端在文件页选好路径后调这个）。
+
+    安装的是"提示词 + 工具子集"，不会引入任何可执行内容；
+    具体校验见 skill_store.py（工具只能缩窄、包内只允许文本文件）。
+    """
+    try:
+        return {"ok": True, "skill": tools.install_skill_from_path(req.path)}
+    except tools.ToolError as err:
+        raise _tool_error(err)
+    except skill_store.SkillError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+
+
+@app.post("/skills/install/upload")
+async def install_skill_upload(file: UploadFile = File(...),
+                               user: dict = Depends(require_user)):
+    """上传一个 zip 技能包安装（桌面端"上传技能包"按钮走这条路）。"""
+    name = Path(file.filename or "").name
+    if not name.lower().endswith(".zip"):
+        raise HTTPException(status_code=400, detail="只收 .zip 技能包，请把技能目录打包成 zip 再上传。")
+    data = await file.read()
+    try:
+        return {"ok": True, "skill": tools.install_skill_from_zip_bytes(data)}
+    except skill_store.SkillError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+
+
+@app.delete("/skills/{skill_id}")
+def uninstall_skill(skill_id: str, user: dict = Depends(require_user)):
+    """卸载后装的技能；内置技能会被拒（它们是代码的一部分，卸不掉）。"""
+    try:
+        tools.uninstall_skill(skill_id)
+    except tools.ToolError as err:
+        raise _tool_error(err)
+    except skill_store.SkillError as err:
+        raise HTTPException(status_code=400, detail=str(err))
+
+
+@app.get("/connectors")
+def connectors(user: dict = Depends(require_user)):
+    """已加载的连接器及其工具清单（与 /skills 对齐，供前端选择/展示）。"""
+    return {"connectors": connector_manager.list_connectors(), "enabled": config.ENABLED_CONNECTORS}
+    return {"ok": True}
 
 
 def _run_agent_request(
@@ -233,14 +484,16 @@ def _run_agent_request(
 
     history = session_store.load_history(session_id, include_ids=True)
     history_summary = session_store.load_summary(session_id)
-    outcome = agent_loop.run(
-        req.text, history=history, resume_answer=req.resume_answer, verbose=False,
-        emit=emit, skill=req.skill, session_id=session_id,
-        resume_run_id=req.resume_run_id,
-        owner_id=owner if user.get("id") != 0 else "",
-        history_summary=history_summary,
-        run_id_override=run_id_override,
-    )
+    with tools.use_work_dir(_user_work_root(user)):
+        outcome = agent_loop.run(
+            req.text, history=history, resume_answer=req.resume_answer, verbose=False,
+            emit=emit, skill=req.skill, session_id=session_id,
+            resume_run_id=req.resume_run_id,
+            owner_id=owner if user.get("id") != 0 else "",
+            history_summary=history_summary,
+            run_id_override=run_id_override,
+            expert=req.expert,
+        )
     outcome = {**outcome, "queue_wait_seconds": queue_wait_seconds}
     session_store.save_turn(session_id, req.text, outcome)
     trace_store.record_trace(session_id, req.text, outcome, owner=owner)
@@ -329,6 +582,8 @@ def agent(req: AgentRequest, user: dict = Depends(require_user)):
     """
     if not tools.is_valid_skill(req.skill):
         raise HTTPException(status_code=400, detail=f"没有这个技能：{req.skill}")
+    if req.expert and not expert_store.load_one(req.expert):
+        raise HTTPException(status_code=400, detail=f"没有这个专家：{req.expert}")
     if req.resume_run_id and not req.session_id:
         raise HTTPException(status_code=400, detail="恢复运行时必须提供原 session_id")
     try:
@@ -350,6 +605,8 @@ def submit_agent_job(req: AgentJobRequest, user: dict = Depends(require_memory_u
     """提交可跨进程恢复的 Agent job；原 /agent 同步协议保持不变。"""
     if not tools.is_valid_skill(req.skill):
         raise HTTPException(status_code=400, detail=f"没有这个技能：{req.skill}")
+    if req.expert and not expert_store.load_one(req.expert):
+        raise HTTPException(status_code=400, detail=f"没有这个专家：{req.expert}")
     if req.resume_run_id and not req.session_id:
         raise HTTPException(status_code=400, detail="恢复运行时必须提供原 session_id")
     if req.priority < -100 or req.priority > 100:
@@ -514,21 +771,83 @@ def agent_stream(req: AgentRequest, user: dict = Depends(require_user)):
 
     SSE 帧格式：`data: {JSON}\n\n`，事件类型见 docs/plans/2026-09-16-streaming.md；
     最后一帧永远是 done（带全量结果）或 error。
+
+    Wave 5 子项5（断线续传）：
+      - 入口预生成 run_id，用 run_id_override 传给 agent_loop，事件同时写入
+        RunEventBuffer；
+      - 每个 SSE 帧带 run_id + seq（前端据此记录断点）；
+      - 断线后带 stream_run_id + last_seq 重新连上，只重放 seq > last_seq 的事件，
+        **不会重新执行任务**（这正是与旧行为的关键差别）。
     """
     if not tools.is_valid_skill(req.skill):
         raise HTTPException(status_code=400, detail=f"没有这个技能：{req.skill}")
+    if req.expert and not expert_store.load_one(req.expert):
+        raise HTTPException(status_code=400, detail=f"没有这个专家：{req.expert}")
     if req.resume_run_id and not req.session_id:
         raise HTTPException(status_code=400, detail="恢复运行时必须提供原 session_id")
 
+    registry = run_event_buffer.default_registry()
+    last_seq = req.last_seq or 0
+    # ---- 续传路径：已有缓冲 → 只补发缺口事件，绝不重新执行 ----
+    if req.stream_run_id:
+        existing = registry.peek(req.stream_run_id)
+        if existing is not None:
+            def replay():
+                for event in existing.since(last_seq):
+                    yield "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
+                if existing.finished:
+                    outcome = existing.outcome()
+                    # 缓冲里可能已经含 done 帧（seq 更大的那批），补发过就别再重复追加。
+                    already_done = any(
+                        e.get("type") == "done" for e in existing.since(last_seq)
+                    )
+                    if outcome is not None and not already_done:
+                        yield "data: " + json.dumps(
+                            {"type": "done", "run_id": existing.run_id,
+                             "replayed": True, **outcome},
+                            ensure_ascii=False,
+                        ) + "\n\n"
+                    elif outcome is None and not already_done:
+                        yield "data: " + json.dumps(
+                            {"type": "error", "run_id": existing.run_id,
+                             "message": "该运行已结束但结果缓冲已过期，请重试。"},
+                            ensure_ascii=False,
+                        ) + "\n\n"
+            return StreamingResponse(
+                replay(),
+                media_type="text/event-stream",
+                headers={"Cache-Control": "no-cache", "X-Accel-Buffering": "no"},
+            )
+        # 缓冲不在（过期 / 换进程）→ 明确告知，不静默重跑
+        raise HTTPException(
+            status_code=410,
+            detail="续传失败：事件缓冲已过期或不在当前进程，请重新发起请求。",
+        )
+
+    run_id = "r" + uuid.uuid4().hex
+    buf = registry.get_or_create(run_id)
     events = queue.Queue()
+    seq = 0
 
     def _put(event: dict):
+        nonlocal seq
+        # 统一给每帧打上 run_id + seq：前端断线时记住 seq 即可续传。
+        if "run_id" not in event:
+            event["run_id"] = run_id
+        # 旧 SSE 事件没有 seq 概念，用本地计数保证 seq 严格递增。
+        seq += 1
+        event["seq"] = seq
+        buf.append(event)
         events.put("data: " + json.dumps(event, ensure_ascii=False) + "\n\n")
 
     def worker():
         try:
-            outcome = _run_agent_request(req, user, emit=_put)
-            _put({"type": "done", **outcome})
+            outcome = _run_agent_request(
+                req, user, emit=_put, run_id_override=run_id,
+            )
+            done = {"type": "done", **outcome}
+            _put(done)
+            buf.finish(outcome)
         except (
             model_client.ModelError, session_store.SessionError, checkpoint_store.CheckpointError,
         ) as err:
@@ -536,9 +855,11 @@ def agent_stream(req: AgentRequest, user: dict = Depends(require_user)):
                 req.session_id, req.text, str(err), owner=user["username"]
             )
             _put({"type": "error", "message": str(err)})
+            buf.finish(None)
         except Exception as exc:
             print(f"[兜底] /agent/stream 出现未预期异常：{errors.short_error(exc)}")
             _put({"type": "error", "message": errors.MSG_INTERNAL})
+            buf.finish(None)
         finally:
             events.put(None)          # 哨兵：生成器见到就收尾
 
@@ -859,20 +1180,108 @@ class WorkRootRequest(BaseModel):
     path: str = ""   # 相对访问根的目录；空串 = 还原默认笔记根
 
 
+def _user_work_root(user: dict) -> Path:
+    """Load the user's selected root, falling back safely if it is no longer valid."""
+    owner = user.get("username", "")
+    selected = workroot_store.get(owner)
+    if not selected:
+        return tools.NOTES_ROOT
+    try:
+        target = tools._access_dir(selected)
+    except tools.ToolError:
+        workroot_store.clear(owner)
+        return tools.NOTES_ROOT
+    if any(target == root for root in tools.ACCESS_ROOTS):
+        workroot_store.clear(owner)
+        return tools.NOTES_ROOT
+    return target
+
+
 @app.get("/api/workroot")
 def get_workroot(user: dict = Depends(require_user)):
-    """当前工作根标签（前端初始态用来展示 agent 会在哪动手）。"""
-    return {"work_root": tools.get_work_root_str()}
+    """当前用户的工作根标签（前端用来展示 Agent 会在哪动手）。"""
+    return {"work_root": tools.access_rel(_user_work_root(user))}
 
 
 @app.post("/api/workroot")
 def set_workroot(req: WorkRootRequest, user: dict = Depends(require_user)):
-    """把 agent 的工作根切到访问根内选定的目录（手机端"设为任务点"）。"""
+    """把当前用户的 Agent 工作根设为访问根内选定的目录。"""
+    owner = user.get("username", "")
+    if not req.path.strip():
+        workroot_store.clear(owner)
+        return {"ok": True, "work_root": tools.access_rel(tools.NOTES_ROOT)}
     try:
-        label = tools.set_work_root(req.path)
+        target = tools._access_dir(req.path)
     except tools.ToolError as err:
         raise _tool_error(err)
+    if any(target == root for root in tools.ACCESS_ROOTS):
+        raise HTTPException(status_code=400, detail="不能把整个盘设为工作目录，请选择具体项目目录。")
+    label = tools.access_rel(target)
+    workroot_store.set(owner, label)
     return {"ok": True, "work_root": label}
+
+
+@app.post("/api/preview")
+def create_project_preview(user: dict = Depends(require_user)):
+    """Create a short-lived, read-only preview scoped to the selected work root."""
+    owner = user.get("username", "")
+    if not workroot_store.get(owner):
+        raise HTTPException(status_code=400, detail="请先选择工作目录")
+    root = _user_work_root(user)
+    preview_root = root
+    for build_dir in ("dist", "build", "out"):
+        candidate = (root / build_dir).resolve()
+        if root in candidate.parents and (candidate / "index.html").is_file():
+            preview_root = candidate
+            break
+    if not (preview_root / "index.html").is_file():
+        raise HTTPException(status_code=400, detail="当前工作目录没有 index.html")
+    token = _issue_preview_token(owner, preview_root)
+    return {
+        "path": f"/preview/{token}/",
+        "expires_in": _PREVIEW_TTL_SECONDS,
+    }
+
+
+def _preview_response(token: str, asset_path: str = ""):
+    target = _resolve_preview_asset(token, asset_path)
+    headers = {
+        "Content-Security-Policy": (
+            "sandbox allow-scripts; default-src 'self' data: blob:; "
+            "img-src 'self' data: blob:; style-src 'self' 'unsafe-inline'; "
+            "script-src 'self' 'unsafe-inline' 'unsafe-eval'; "
+            "font-src 'self' data:; connect-src 'self'; frame-ancestors 'none'"
+        ),
+        "Referrer-Policy": "no-referrer",
+        "X-Content-Type-Options": "nosniff",
+        "Cache-Control": "no-store",
+    }
+    prefix = f"/preview/{token}/"
+    if target.suffix.lower() == ".html":
+        markup = target.read_text(encoding="utf-8", errors="replace")
+        return HTMLResponse(_PreviewMarkupRewriter(prefix).rewrite(markup), headers=headers)
+    if target.suffix.lower() == ".css":
+        stylesheet = target.read_text(encoding="utf-8", errors="replace")
+        return Response(
+            _rewrite_preview_css(stylesheet, prefix),
+            media_type="text/css",
+            headers=headers,
+        )
+    return FileResponse(
+        target,
+        headers=headers,
+    )
+
+
+@app.get("/preview/{token}")
+@app.get("/preview/{token}/")
+def project_preview_index(token: str):
+    return _preview_response(token)
+
+
+@app.get("/preview/{token}/{asset_path:path}")
+def project_preview_asset(token: str, asset_path: str):
+    return _preview_response(token, asset_path)
 
 
 # ---------------------------------------------------------------- 前端静态托管

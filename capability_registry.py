@@ -21,8 +21,9 @@ from contracts import Capability, ToolSpec, from_registry_spec
 PolicyName = Literal["legacy", "strict"]
 DEFAULT_POLICY: PolicyName = "legacy"
 
-_READ_TOOLS = {"list_files", "read_file", "glob_files", "search_files"}
+_READ_TOOLS = {"list_files", "read_file", "glob_files", "search_files", "rag_search"}
 _WRITE_TOOLS = {"write_note", "edit_file", "append_file"}
+_EXECUTE_TOOLS = {"run_python"}
 
 
 def _validate_policy(policy: str | None) -> PolicyName:
@@ -33,11 +34,12 @@ def _validate_policy(policy: str | None) -> PolicyName:
 
 
 def _allowed_names(skill: str | None) -> set[str] | None:
-    """复用 tools.SKILLS 的可见性规则，避免 Registry 和旧接口分叉。"""
-    if skill in tools.SKILLS:
-        allowed = tools.SKILLS[skill]["tools"]
-        return None if allowed is None else set(allowed)
-    return None
+    """复用 tools 的技能可见性规则，避免 Registry 和旧接口分叉。
+
+    技能可能是内置的，也可能是后装的（见 skill_store.py），
+    所以这里必须问 tools 要统一的视图，而不是自己去读 SKILLS 字典。
+    """
+    return tools.get_skill_tools(skill)
 
 
 def _metadata(name: str) -> dict[str, object]:
@@ -59,6 +61,23 @@ def _metadata(name: str) -> dict[str, object]:
             "max_output_tokens": 1000,
             "idempotent": False,
         }
+    if name in _EXECUTE_TOOLS:
+        return {
+            "kind": "execute",
+            "risk": "high",
+            "approval": "ask",
+            "timeout_seconds": 60,
+            "max_output_tokens": 4000,
+            "idempotent": False,
+        }
+    # 连接器工具：读 connector_manager 在启动时登记的元数据（显式放行才动）。
+    try:
+        from connector_manager import CONNECTOR_METADATA
+
+        if name in CONNECTOR_METADATA:
+            return dict(CONNECTOR_METADATA[name])
+    except Exception:  # noqa: BLE001
+        pass
     # 新工具没有登记到分类表时宁可保守处理，避免被默认为可写或可执行。
     return {
         "kind": "external",

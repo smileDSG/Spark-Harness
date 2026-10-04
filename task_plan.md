@@ -402,3 +402,34 @@
 - [complete] 模型 callable 抛异常或返回空值时自动回退确定性摘要。
 - [complete] Agent Loop 通过确定性生成器调用摘要，保持现有默认行为。
 - [partial] 尚未绑定 Spark 或其他真实模型；模型 Prompt、usage 计费和语义评测仍需单独切片。
+
+### Phase 92：扩展层——技能市场 / 连接器 / 专家（2026-10-01~02 补记）
+
+- [complete] 技能市场：`skill_store.py` frontmatter 加载 + 安装/卸载 + `docs/skills-market.md`；样例包在 `examples/skill-packages/`；本机安装目录 `skills/` 已加入 `.gitignore`。
+- [complete] 连接器：`connector_manager.py` / `connector_source.py` 契约 + 内置 `connectors/shell`（`mcp__shell__run`，cwd 锁项目内）；`ENABLED_CONNECTORS` 显式启用，未知工具默认 deny。
+- [complete] 专家层 Phase 1/1.5：`expert_store.py` 人设 + 技能收窄 + `model_name`/`model_url`/`max_turns`/`budget_tokens` 档位 + 连接器收窄 + 默认回落 `notes-butler`；专家只能收窄不能放大。
+- [complete] 前端双端：`SkillMarket` / `ExpertMarket` / `ConnectorMarket` 共享组件 + 移动端路由；Wave 5 结构化事件（`skill_invoked`/`rag_retrieved`/引用）带 legacy SSE 投影。
+- [complete] 移动端工作根隔离：`workroot_store.py` + `user_work_roots` 表 + `test_workroot_isolation.py`。
+- [partial] 专家/连接器存储层无独立单测，当前依据 2026-10-02 API 烟测与运行日志；需补 store 级定向测试。
+
+### Phase 93：RAG 检索链路接入 Agent Loop（2026-10-03~04 补记）
+
+- [complete] `rag/`：chunker / store / fusion / retriever / service / context 独立模块，`tools.rag` 登记 `rag_search`；`agent_loop` 发 `rag_retrieved` 事件并按运行重置检索日志（进程内单例边界）。
+- [complete] 评测：`eval_rag_retrieval.py` + `rag_eval_dataset.py` / `rag_eval_holdout.py`；开发集 Recall@5 0.98、holdout 0.611、重排后 MRR 0.872→0.898（`data/rag_eval_*.json`）。
+- [complete] 测试：`test_rag*.py` 6 个文件 + `test_eval_rag_retrieval.py` 通过。
+- [partial] holdout Recall@5 0.611（hard 0.43）与开发集差距大：检索泛化是下一轮迭代点，但先等真实使用暴露需求。
+
+### Phase 94：M11 Subagent 运行器 + M15 发布治理骨架（2026-10-03~04 补记）
+
+- [complete] `subagents/`：SubtaskSpec 契约、线程池并行、每任务超时、`require_evidence` 验收、写目标冲突检测（`needs_review` 不代用户决定）；诚实边界=线程级隔离非进程沙箱，执行函数由调用方注入。
+- [complete] `release/`：候选→隔离评测→安全门→人工审批→发布/回滚状态机；`publish()` 必须同时持有 EvalReport + SafetyGateResult(pass) + ReviewDecision(approved)，缺一抛 `GateRejected`。
+- [complete] `test_subagents.py` + `test_release_governance.py` 通过（与 RAG 合计 97 项）。
+- [partial] 治理骨架不含自动改写器；数据集切分隔离由调用方保证。
+
+### Phase 95：延迟 benchmark answer_quality 标注与失败 Trace 审计（2026-10-04）
+
+- [complete] 失败 Trace 审计：9-29 实机 90 条 `task_success=0` 归因为三类——answer 管道假影 43（budget 兜底前缀/`_summarize` 空结果兜底覆盖已流出的正确答案，`agent_loop.py:2395`、`:3072-3077`）、判据字面假阴性 16（中文答案 vs 英文关键词原文）、真实内容缺口 31（观察压缩隐去 13 + 空答案 16 + 其余 2）；报告 `docs/reports/2026-10-04-latency-failed-trace-audit.md`。
+- [complete] answer_quality 标注 240/240（`data/eval_reports/latency-quality-annotations-20261004.json`，AI 预标注 + 逐条 review_note，分布 1.0×166 / 0.5×13 / 0.0×61）；`--annotate-report` 合并产出 labelled 报告（状态 complete）与正式对比 `latency-comparison-labelled.json`。
+- [complete] 标注后对比：answer_quality 均值 0.704→0.733、task_success 0.617→0.633、性能护栏通过（E2E P95 11.21s→9.62s）、成本护栏不通过（+4.9% token）、质量护栏仅 2/120 对回退且均为测量假影；原"candidate 不进默认配置"的质量结论被测量假象支配，需修管道+判据后重跑再判。
+- [complete] 审查底稿入库：`latency-annotation-review.jsonl`（240 条）与 `_failed_trace_attribution.json`（90 条归因）。
+- [partial] 标注未经人工抽检；并发队列实验未设计（queue_wait 样本为 0）；P0 修复项（answer 管道、判据同义词、观察压缩）待切片执行。

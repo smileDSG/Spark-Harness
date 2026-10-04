@@ -302,3 +302,21 @@ Slice D 隐私/保留         │
 - Token 从 425,944 增至 446,826，`budget_guard` 从 18 增至 21；严格质量/成本护栏未通过，candidate 不进入默认配置。
 - 直接调用没有制造并发排队，`queue_wait` 样本为 0；并发队列实验仍需单独设计。
 - 多工具/重试任务出现模型循环和预算收口，下一步优先审计失败 Trace，而不是继续放宽预算。
+
+### 2026-10-04 失败 Trace 审计与 answer_quality 标注（已完成）
+
+- answer_quality 标注补齐：`data/eval_reports/latency-quality-annotations-20261004.json`
+  覆盖 240/240（AI 预标注 + 逐条 review_note，待人工抽检）；经
+  `latency_benchmark.py --annotate-report` 合并产出 `latency-baseline-labelled.json` /
+  `latency-candidate-labelled.json`（状态 `complete`）与正式对比
+  `latency-comparison-labelled.json`。
+- 失败 Trace 审计结论（详见
+  [`docs/reports/2026-10-04-latency-failed-trace-audit.md`](../reports/2026-10-04-latency-failed-trace-audit.md)）：
+  90 条失败中 43 条是 answer 管道假影（budget 兜底前缀 / `_summarize` 空结果兜底覆盖了
+  已流出的正确答案，`agent_loop.py:2395`、`:3072-3077`），16 条是判据字面假阴性
+  （中文答案 vs 英文关键词原文），31 条是真实内容缺口（观察压缩隐去/空答案）。
+- 标注后对比：answer_quality 均值 0.704 → 0.733，task_success 0.617 → 0.633，
+  性能护栏通过，成本护栏不通过（+4.9% token），质量护栏仅 2/120 对回退且均为测量假影。
+- 修订后的收尾条件：修复 answer 管道与判据匹配后重跑 benchmark（两 arm 各 ≥3 repeats +
+  重新标注），连同成本回退一起评估 `MAX_REPLANS=1`；并发队列实验仍待单独设计；
+  Slice F OpenTelemetry 继续冻结。

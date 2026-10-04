@@ -165,6 +165,29 @@ class EventSink:
                 **payload,
                 **({"step_id": event.step_id} if event.step_id is not None else {}),
             }
+        # Wave 5：Skill / RAG / Citation 结构化事件 —— 给旧 SSE 一个可识别的兼容出口。
+        if event.type == "skill_invoked":
+            return {
+                "type": "skill",
+                "id": payload.get("skill_id"),
+                "version": payload.get("version"),
+            }
+        if event.type == "rag_retrieved":
+            return {
+                "type": "rag",
+                "query": payload.get("query"),
+                "hit_count": payload.get("hit_count"),
+                "hits": payload.get("hits"),
+            }
+        if event.type == "citation_emitted":
+            return {
+                "type": "citation",
+                "path": payload.get("path"),
+                "line": payload.get("line"),
+                "end_line": payload.get("end_line"),
+                "heading": payload.get("heading"),
+                "score": payload.get("score"),
+            }
         return None
 
     def _emit_event(

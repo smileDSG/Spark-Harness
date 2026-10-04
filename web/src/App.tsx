@@ -1,7 +1,10 @@
 import { useCallback, useEffect, useState } from "react";
 import AuthPage from "./components/AuthPage";
 import MobileChat from "./components/MobileChat";
-import MobileFiles from "./components/MobileFiles";
+import Files from "./components/Files";
+import MobileSkills from "./components/MobileSkills";
+import MobileConnectors from "./components/MobileConnectors";
+import MobileExperts from "./components/MobileExperts";
 import Workspace from "./components/Workspace";
 import {
   AuthUser,
@@ -14,20 +17,28 @@ import {
 
 type Phase = "checking" | "guest" | "member";
 
+/** 窄屏阈值：和 CSS 里的侧栏折叠断点保持一致。 */
+const NARROW = 820;
+
 /**
- * 应用外壳 —— 只干一件事：决定"现在该给用户看哪一屏"。
+ * 应用外壳 —— 只干两件事：能不能进 / 现在该显示哪一页。
  *
- *   checking  正在拿本地 token 问后端（一瞬）
- *   guest     没登录 → 登录注册页（进不来别的）
- *   member    已登录 → 主界面
+ *   checking  正在校验登录（一瞬）
+ *   guest     没登录 → 登录页
+ *   member    已登录 → 按路由分发
  *
- * 为什么不直接看 localStorage 里有没有 token 就放行：
- *   token 是有期限的，也可能已经退出登录了，本地存着不等于还有效。
- *   所以启动时必须问后端一次，以服务端为准。
+ * 路由只有一套 hash 路径（#/chat、#/files、#/skills …），
+ * 桌面和手机**共用同一批路径**，由这里按窗口宽窄决定套哪个外壳：
+ * 宽屏用 Workspace（左侧栏 + 主区），窄屏用 Mobile* 单栏页。
+ * 以前手机页挂在 #/mobile 前缀下、桌面端没自己的入口，
+ * 结果从桌面点「我的文件」会跳进手机聊天页 —— 现在没有这个断层。
  */
 export default function App() {
   const [phase, setPhase] = useState<Phase>("checking");
   const [user, setUser] = useState<AuthUser | null>(null);
+  const [narrow, setNarrow] = useState(
+    () => window.innerWidth < NARROW,
+  );
 
   useEffect(() => {
     let alive = true;
@@ -54,8 +65,7 @@ export default function App() {
     };
   }, []);
 
-  // 业务接口回 401 = 凭证已经失效（过期或在别处退出），统一送回登录页。
-  // 放在这里统一处理，各个页面就不用各自写一遍"要不要跳登录"。
+  // 业务接口回 401 = 凭证失效，统一送回登录页。
   useEffect(() => {
     setUnauthorizedHandler(() => {
       clearToken();
@@ -63,6 +73,13 @@ export default function App() {
       setPhase("guest");
     });
     return () => setUnauthorizedHandler(null);
+  }, []);
+
+  // 窗口跨过断点时切外壳（把手机页转成桌面页，或反过来）
+  useEffect(() => {
+    const onResize = () => setNarrow(window.innerWidth < NARROW);
+    window.addEventListener("resize", onResize);
+    return () => window.removeEventListener("resize", onResize);
   }, []);
 
   const handleAuthed = useCallback((u: AuthUser) => {
@@ -80,10 +97,15 @@ export default function App() {
     setPhase("guest");
   }, []);
 
-  // 极简路由：只看 hash。
-  //   #/mobile/files  手机端文件浏览（选目录、设为任务点）
-  //   #/mobile        手机端对话（下发任务给电脑上的 agent）
-  //   其余            桌面聊天主界面
+  const handleAuthedThenChat = useCallback(
+    (u: AuthUser) => {
+      window.location.hash = "#/chat";
+      handleAuthed(u);
+    },
+    [handleAuthed],
+  );
+
+  // 极简路由：只看 hash 的第一段。#/chat 是唯一入口页，其余是功能页。
   const [hash, setHash] = useState(() => window.location.hash);
   useEffect(() => {
     const onHash = () => setHash(window.location.hash);
@@ -95,22 +117,30 @@ export default function App() {
     return (
       <div className="boot">
         <span className="auth-spinner" />
-        <span>正在校验登录状态…</span>
+        <span>正在打开…</span>
       </div>
     );
   }
 
   if (phase === "guest") {
-    return <AuthPage onAuthed={handleAuthed} />;
+    return <AuthPage onAuthed={handleAuthedThenChat} />;
   }
 
-  if (hash.startsWith("#/mobile/files")) {
-    return <MobileFiles user={user as AuthUser} />;
-  }
+  // 路由段：#/files → "files"；没写 hash 或不认识的一律当聊天页
+  const route = (hash.replace(/^#\/?/, "").split("/")[0] || "chat").toLowerCase();
 
-  if (hash.startsWith("#/mobile")) {
+  // 窄屏（手机/平板竖屏）：单栏页。宽屏：全部交给 Workspace 用侧栏切换主区。
+  if (narrow) {
+    if (route === "files") return <Files user={user as AuthUser} compact />;
+    if (route === "skills") return <MobileSkills user={user as AuthUser} />;
+    if (route === "experts") return <MobileExperts user={user as AuthUser} />;
+    if (route === "connectors") return <MobileConnectors user={user as AuthUser} />;
+    if (route === "memories") {
+      return <Workspace user={user as AuthUser} onLogout={handleLogout} forcePanel="memories" />;
+    }
     return <MobileChat user={user as AuthUser} onLogout={handleLogout} />;
   }
 
+  // 宽屏：所有页面都走 Workspace（侧栏常驻 + 主区按路由切换）
   return <Workspace user={user as AuthUser} onLogout={handleLogout} />;
 }

@@ -8,6 +8,7 @@ import json
 import math
 import threading
 import time
+from contextvars import copy_context
 from concurrent.futures import ThreadPoolExecutor, TimeoutError as FutureTimeoutError
 from dataclasses import dataclass
 from typing import Any, Callable, Literal, Protocol
@@ -426,8 +427,10 @@ class ToolRuntime:
         pool = ThreadPoolExecutor(max_workers=1)
         cancel_token = CancellationToken()
         cancel_token.operation_id = action.operation_id
+        context = copy_context()
         future = pool.submit(
-            _invoke_executor, executor, action.name, dict(action.args), cancel_token,
+            context.run, _invoke_executor, executor, action.name,
+            dict(action.args), cancel_token,
         )
         timed_out = False
         cancelled = False
@@ -551,8 +554,8 @@ class ToolRuntime:
         with ThreadPoolExecutor(max_workers=len(actions)) as pool:
             futures = [
                 pool.submit(
-                    self.execute, action, skill=skill, context=context,
-                    cancel_check=cancel_check,
+                    copy_context().run, self.execute, action, skill=skill,
+                    context=context, cancel_check=cancel_check,
                 )
                 for action in actions
             ]

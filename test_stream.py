@@ -78,7 +78,7 @@ def normal_payload(text="完整回答", tool_calls=None, tokens=9):
 # ==================== A 组：model_client 流式解析 ====================
 
 
-def test_stream_text_deltas(monkey_records):
+def test_stream_text_deltas():
     """正文增量：on_delta 按顺序收到每个碎片，返回结构与非流式一致。"""
     lines = [
         sse({"choices": [{"delta": {"content": "你"}}]}),

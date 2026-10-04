@@ -8,6 +8,8 @@
     这里的每一类错误对应一种"优雅降级（graceful degradation）"策略。
 """
 
+import config
+
 
 class AgentError(Exception):
     """带用户可读提示的业务异常基类。"""
@@ -27,9 +29,13 @@ class BusyError(AgentError):
 
 # ---------- 模型层（组件①会抛这些） ----------
 
-MSG_MODEL_DOWN = (
-    "连不上本地模型服务。请先双击 E:\\Ollama\\start-spark.bat 启动模型，再重试。"
-)
+def msg_model_down(model_url=None):
+    """返回包含当前模型端点的启动提示，避免端口变更后误导用户。"""
+    model_url = model_url or config.MODEL_URL
+    return (
+        "连不上本地模型服务（当前地址："
+        f"{model_url}）。请先双击 E:\\Ollama\\start-spark.bat 启动模型，再重试。"
+    )
 
 
 def msg_model_timeout(seconds):

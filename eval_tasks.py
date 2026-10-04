@@ -287,8 +287,21 @@ EXAM = [
 
 if __name__ == "__main__":
     # 自检：考卷本身没有写错（不调模型）
+    # 动态核对 requires 的工具是否已在 tools.REGISTRY 上线，避免写死提示误导。
+    try:
+        from tools import REGISTRY as _REGISTRY
+    except Exception:
+        _REGISTRY = None
     print(f"笔记目录：{NOTES}")
     print(f"共 {len(EXAM)} 道题：")
     for task in EXAM:
-        req = f"（需要 {task['requires']}，未上线自动跳过）" if task.get("requires") else ""
+        req_tool = task.get("requires")
+        if not req_tool:
+            req = ""
+        elif _REGISTRY is None:
+            req = f"（需要 {req_tool}）"
+        elif req_tool in _REGISTRY:
+            req = f"（需要 {req_tool}，已上线）"
+        else:
+            req = f"（需要 {req_tool}，未上线自动跳过）"
         print(f"  {task['id']}  {task['title']}{req}")

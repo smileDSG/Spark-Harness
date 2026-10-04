@@ -26,6 +26,9 @@ RunEventType = Literal[
     "user_input_requested",
     "task_ledger_changed",
     "model_call",
+    "skill_invoked",
+    "rag_retrieved",
+    "citation_emitted",
     "run_finished",
     "run_failed",
 ]

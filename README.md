@@ -61,7 +61,7 @@
 ## 二、快速开始
 
 前置条件：
-- 模型服务已启动（`E:\Ollama\start-spark.bat`，llama-server 监听 8080）
+- 模型服务已启动（`E:\Ollama\start-spark.bat`，端口以 `.env` 的 `MODEL_URL` 为准；当前示例为 8081）
 - Python 依赖：`requests`、`fastapi`、`uvicorn`（已装在 venv 中）
 
 ```bat
@@ -153,7 +153,7 @@ python trace_cli.py        :: 查看运行记录（列表/详情/统计）
 ### ① 模型连接器 —— "细节收口到一处"
 
 - 业务代码只写 `ask_model("问题")`，模型地址、超时、采样参数全部收在连接器 + `.env`
-- **为什么**：换模型/改端口只改一处。实测验证过：测试时把端口 8080 换 8081，只改一行配置
+- **为什么**：换模型/改端口只改一处；当前机器因 8080 被占用，`.env` 使用 8081。
 - 请求体用 `requests` 手写 OpenAI 格式——"格式兼容"不等于"必须用官方 SDK"，手写才能看清打包了什么
 - 统一返回结构 `{text, tool_calls, tokens, seconds}`，业务层永不接触原始 JSON
 
@@ -427,6 +427,13 @@ JWT 的优点是免查库，代价是**发出去就撤不回来**。
 10. **邀请码只能在命令行发**：`python auth_store.py new ...`。
     没有做管理界面，也没有"谁能发码"的角色概念——本项目场景下够用，
     真要多人协作就得加角色与审计
+11. **扩展层（技能 / 连接器 / 专家三面是同一张能力登记表）已落地**：
+    - 连接器（组件⑧）：本地终端执行等外部能力，见 [`docs/connectors.md`](./docs/connectors.md)
+    - 专家层：把写死的「笔记管家」人设抽成可配置专家 `notes-butler`，支持逐条选择 +
+      技能收窄 + 默认回落，桌面/移动双端选择器已接；Phase 1.5 又把 manifest
+      预留的模型档位（`model_name`/`model_url`）、`max_turns`、`budget_tokens`、
+      连接器收窄（`connectors`）全部接进运行时，
+      见 [`docs/experts.md`](./docs/experts.md)。默认专家这些字段全空 → 改造前后行为一致
 
 ## 六、目录结构
 

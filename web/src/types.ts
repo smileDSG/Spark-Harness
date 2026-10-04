@@ -28,9 +28,33 @@ export interface StreamEvent {
     | "ask"
     | "task_ledger"
     | "task_ledger_changed"
+    // Wave 5 子项1：Skill / RAG / Citation 结构化事件（旧 SSE 兼容出口）
+    | "skill"
+    | "rag"
+    | "citation"
+    // Wave 5 子项5：断线续传（run_id + seq）
+    | "phase"
     | "done"
     | "error";
   [key: string]: any;
+}
+
+/** 检索命中（Wave 5 子项4：展示来源与行号，不展示内部 Prompt）。 */
+export interface RagHit {
+  path?: string;
+  line?: number;
+  end_line?: number;
+  heading?: string;
+  score?: number;
+}
+
+/** 运行过程观测面板要展示的结构化信息。 */
+export interface RunTrace {
+  skills: { id: string; version: string }[];
+  citations: { path: string; line?: number; end_line?: number; heading?: string }[];
+  tools: { name: string; status: "running" | "ok" | "failed"; preview?: string }[];
+  approvals: { question: string }[];
+  pending: string[];
 }
 
 export interface TaskLedgerStepView {

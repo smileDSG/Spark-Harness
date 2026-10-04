@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { ChatMessage } from "../types";
-import { SkillInfo } from "../api";
+import { ExpertInfo, SkillInfo } from "../api";
+import { expertHint, skillHint, skillLabel } from "../labels";
 import MessageBubble from "./MessageBubble";
 
 interface Props {
@@ -14,9 +15,16 @@ interface Props {
   skills: SkillInfo[];
   skillId: string | null;
   onSkillChange: (id: string) => void;
+  /** 专家列表与当前选中项（null = 默认专家）。选中专家后由专家统管人设/技能。 */
+  experts: ExpertInfo[];
+  expertId: string | null;
+  onExpertChange: (id: string | null) => void;
 }
 
-export default function Chat({ messages, thinking, disabled, onSend, live, skills, skillId, onSkillChange }: Props) {
+export default function Chat({
+  messages, thinking, disabled, onSend, live, skills, skillId, onSkillChange,
+  experts, expertId, onExpertChange,
+}: Props) {
   const [draft, setDraft] = useState("");
   const bottomRef = useRef<HTMLDivElement>(null);
 
@@ -31,17 +39,31 @@ export default function Chat({ messages, thinking, disabled, onSend, live, skill
     setDraft("");
   };
 
+  // 选中的专家（选「什么都能问」时为 null）
+  const activeExpert = expertId ? experts.find((x) => x.id === expertId) ?? null : null;
+  // 选了专家就以专家为准，否则看技能（「什么都能问」= general 技能，不算具体选择）
+  const activeSkill =
+    activeExpert || !skillId || skillId === "general"
+      ? null
+      : skills.find((s) => s.id === skillId) ?? null;
+  // 默认专家和「什么都能问」是同一件事，别并排摆两个让人犯迷糊
+  const extraExperts = experts.filter((x) => x.id !== "notes-butler");
+
   return (
     <main className="chat">
       <div className="chat-scroll">
         {messages.length === 0 && !thinking && (
           <div className="welcome">
-            <h2>Spark 笔记管家</h2>
-            <p>完全离线运行，你的笔记数据不会离开这台电脑。</p>
+            <h2>有什么想让我帮忙的？</h2>
+            <p>我会在这台电脑上帮你处理笔记和文件，你的东西不会传出去。</p>
             <div className="hints">
-              <span>试试：帮我看看笔记目录里都有哪些文件</span>
-              <span>试试：找一下计划里关于隐私的内容并总结</span>
-              <span>试试：把这句话存成笔记</span>
+              {["我最近写了什么？", "帮我把上次那个想法整理一下", "记一下：周三要交报告", "这段笔记帮我总结个重点"].map((t) => (
+                <span key={t} role="button" tabIndex={0}
+                  onClick={() => onSend(t)}
+                  onKeyDown={(e) => { if (e.key === "Enter") onSend(t); }}>
+                  {t}
+                </span>
+              ))}
             </div>
           </div>
         )}
@@ -63,7 +85,7 @@ export default function Chat({ messages, thinking, disabled, onSend, live, skill
           <div className="bubble-row">
             <div className="bubble thinking">
               <span className="dot" /> <span className="dot" /> <span className="dot" />
-              <span className="thinking-text">正在思考（可能需要调用工具，请稍候）</span>
+              <span className="thinking-text">让我想想…</span>
             </div>
           </div>
         )}
@@ -71,23 +93,58 @@ export default function Chat({ messages, thinking, disabled, onSend, live, skill
       </div>
 
       <div className="composer">
-        {skills.length > 0 && (
-          <div className="skill-bar" role="tablist" aria-label="选择技能">
-            {skills.map((s) => (
+        {/* 一条「帮我做什么」：普通用户不需要知道专家/技能的区别 */}
+        {(extraExperts.length > 0 || skills.length > 0) && (
+          <div className="helper-bar" role="group" aria-label="选择要做的事">
+            <span className="bar-label">帮我做</span>
+
+            <button
+              type="button"
+              title="什么都可以问"
+              className={"helper-chip" + (expertId === null && skillId === null ? " active" : "")}
+              onClick={() => { onExpertChange(null); onSkillChange("general"); }}
+              disabled={thinking || disabled}
+            >
+              什么都能问
+            </button>
+
+            {extraExperts.map((x) => (
               <button
-                key={s.id}
-                role="tab"
-                aria-selected={skillId === s.id}
-                title={s.description}
-                className={"skill-chip" + (skillId === s.id ? " active" : "")}
-                onClick={() => onSkillChange(s.id)}
+                key={x.id}
+                type="button"
+                title={expertHint(x)}
+                className={"helper-chip" + (expertId === x.id ? " active" : "")}
+                onClick={() => onExpertChange(x.id)}
                 disabled={thinking || disabled}
               >
-                {s.name}
+                {x.name}
               </button>
             ))}
+
+            {skills
+              .filter((s) => s.id !== "general")
+              .map((s) => (
+                <button
+                  key={s.id}
+                  type="button"
+                  title={skillHint(s)}
+                  className={"helper-chip" + (!activeExpert && skillId === s.id ? " active" : "")}
+                  onClick={() => { onExpertChange(null); onSkillChange(s.id); }}
+                  disabled={thinking || disabled}
+                >
+                  {skillLabel(s)}
+                </button>
+              ))}
           </div>
         )}
+
+        {/* 只有选了具体某项才给说明；「什么都能问」不用解释自己 */}
+        {activeSkill && !activeExpert && (
+          <div className="helper-note">
+            「{skillLabel(activeSkill)}」：{skillHint(activeSkill)}
+          </div>
+        )}
+
         <textarea
           value={draft}
           onChange={(e) => setDraft(e.target.value)}
@@ -97,7 +154,7 @@ export default function Chat({ messages, thinking, disabled, onSend, live, skill
               submit();
             }
           }}
-          placeholder={disabled ? "模型服务未连接…" : "输入问题，Enter 发送，Shift+Enter 换行"}
+          placeholder={disabled ? "还没连上，暂时不能提问" : "说点什么…（Enter 发送，Shift+Enter 换行）"}
           rows={2}
           disabled={disabled || thinking}
         />

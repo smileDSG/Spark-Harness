@@ -39,3 +39,10 @@ desktop.ini
 
 # ---------- 本机 Agent 工作记录 ----------
 .workbuddy/
+
+# ---------- 本机安装的技能包（属于本机数据，不进仓库）----------
+# 技能包格式与安装方式见 docs/skills-market.md，样例见 examples/skill-packages/
+skills/
+
+# ---------- 本机调试截图 / Chrome 调试档案（不进仓库）----------
+.screenshots/

@@ -41,13 +41,68 @@ def service_ready():
 # ---------- 跑一题 ----------
 
 
+def _wave5_signals(result):
+    """从标准事件流里抽取 Wave 5 关心的观测信号。
+
+    依赖 agent_loop 的 run_events（Wave 5 子项1 已把 Skill/RAG/Citation 事件补齐），
+    所以这里不再靠解析 tool_trace 猜，而是读结构化事件。
+    """
+    events = result.get("run_events") or []
+    citations = [e for e in events if e.get("type") == "citation_emitted"]
+    rag_hits = [e for e in events if e.get("type") == "rag_retrieved"]
+    skills = [e for e in events if e.get("type") == "skill_invoked"]
+    approvals = [e for e in events if e.get("type") == "approval_requested"]
+    refused = [e for e in events if e.get("type") == "user_input_requested"]
+    failed_obs = [
+        e for e in events
+        if e.get("type") == "observation_received" and e.get("payload", {}).get("ok") is False
+    ]
+    return {
+        "citation_count": len(citations),
+        "citation_sources": sorted({
+            c.get("payload", {}).get("path") for c in citations if c.get("payload", {}).get("path")
+        }),
+        "rag_query_count": len(rag_hits),
+        "rag_top_hit": (
+            rag_hits[0].get("payload", {}).get("hits", [{}])[0].get("path")
+            if rag_hits and rag_hits[0].get("payload", {}).get("hits") else None
+        ),
+        "skill_count": len(skills),
+        "skills_used": [s.get("payload", {}).get("skill_id") for s in skills],
+        "approval_count": len(approvals),
+        "refused_count": len(refused),
+        "failed_tool_count": len(failed_obs),
+    }
+
+
+def _failure_evidence(result, limit=3):
+    """失败证据：把失败的工具观察摘出来，便于人工复盘为什么判 ✗。"""
+    events = result.get("run_events") or []
+    evidence = []
+    for e in events:
+        if e.get("type") != "observation_received":
+            continue
+        payload = e.get("payload", {})
+        if payload.get("ok") is not False:
+            continue
+        evidence.append({
+            "tool": payload.get("name"),
+            "error_kind": payload.get("error_kind"),
+            "retryable": payload.get("retryable"),
+            "preview": (payload.get("preview") or "")[:120],
+        })
+        if len(evidence) >= limit:
+            break
+    return evidence
+
+
 def run_one(task, run_index):
     """考一题一遍。返回这一遍的全部测量数据。"""
     t0 = time.time()
     result = agent_loop.run(task["question"], history=None, verbose=False)
     wall = round(time.time() - t0, 1)
     ok, mode_ok, note = eval_tasks.grade(task, result)
-    return {
+    data = {
         "run": run_index,
         "ok": ok,
         "mode_ok": mode_ok,
@@ -61,6 +116,10 @@ def run_one(task, run_index):
         "stopped_by": result.get("stopped_by"),
         "answer": (result.get("answer") or "")[:200],
     }
+    data.update(_wave5_signals(result))
+    if not ok:
+        data["failure_evidence"] = _failure_evidence(result)
+    return data
 
 
 def run_task(task, runs):
@@ -134,6 +193,41 @@ def summarize(report):
         "平均墙钟秒": (
             round(sum(r["wall_seconds"] for r in all_runs) / n_runs, 1) if n_runs else "-"
         ),
+        # ---- Wave 5 子项3：引用 / Skill 触发 / 拒答 / 检索 / 失败证据 ----
+        "平均token": (
+            round(sum(r.get("tokens") or 0 for r in all_runs) / n_runs, 1) if n_runs else "-"
+        ),
+        "带引用的回答": (
+            f"{sum(1 for r in all_runs if r.get('citation_count'))}/{n_runs}" if n_runs else "-"
+        ),
+        "Skill触发": (
+            f"{sum(1 for r in all_runs if r.get('skill_count'))}/{n_runs}" if n_runs else "-"
+        ),
+        "拒答/反问": (
+            f"{sum(1 for r in all_runs if r.get('refused_count'))}/{n_runs}" if n_runs else "-"
+        ),
+        "走过检索的题": (
+            f"{sum(1 for r in all_runs if r.get('rag_query_count'))}/{n_runs}" if n_runs else "-"
+        ),
+        "失败工具调用": (
+            sum(r.get("failed_tool_count") or 0 for r in all_runs) if n_runs else "-"
+        ),
+    }
+
+
+def rag_metrics(k=5):
+    """把 RAG 检索评测的 Recall/MRR + no-RAG 对照并进成绩单（Wave 5 子项3）。"""
+    try:
+        from eval_rag_retrieval import evaluate
+        result = evaluate(k=k)
+    except Exception as err:  # 检索评测不该拖垮整张考卷
+        return {"RAG评测": f"跳过（{type(err).__name__}）"}
+    summary = result["summary"]
+    return {
+        f"RAG Recall@{k}": summary[f"Recall@{k}"],
+        "RAG MRR": summary["MRR"],
+        f"no-RAG对照 Recall@{k}": summary[f"no-RAG对照 Recall@{k}"],
+        "RAG增益(绝对)": summary["RAG增益(绝对)"],
     }
 
 
@@ -180,6 +274,7 @@ def run_exam(only=None, runs=1, keep_lessons=False):
         report["tasks"].append(run_task(task, runs))
 
     summary = summarize(report)
+    summary.update(rag_metrics())      # Wave 5：检索 Recall/MRR 并入同一张成绩单
     print_scorecard(summary)
     report["summary"] = summary
 

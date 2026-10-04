@@ -291,9 +291,9 @@ class ProgressTracker:
         elif not previous:
             classification = "progress"
             reason = "first structured observation for this loop"
-        elif previous and (not same_observation or delta.get("changed")) and (same_action or same_tool or delta.get("changed")):
+        elif previous and not same_observation and (same_action or same_tool or delta.get("changed") or getattr(observation, "ok", False)):
             classification = "repeat_with_progress"
-            reason = "action produced new evidence or state change"
+            reason = "successful action produced a new observation or state change"
         elif (
             len(self.history) >= 2
             and fingerprint == self.history[-2]["action_fingerprint"]

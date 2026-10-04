@@ -88,6 +88,13 @@ export interface SkillInfo {
   id: string;
   name: string;
   description: string;
+  /** 技能什么时候该用（可选，技能包自己写的） */
+  when_to_use?: string;
+  /** builtin = 内置（跟着代码走，卸不掉）；installed = 后装的技能包 */
+  source?: "builtin" | "installed";
+  version?: string;
+  /** 该技能允许的工具；null / 缺省 = 不额外缩窄（只有内置「通用助手」是这样） */
+  tools?: string[] | null;
 }
 
 export interface InviteInfo {
@@ -324,6 +331,16 @@ export async function setWorkRoot(path: string): Promise<string> {
   return data.work_root;
 }
 
+/** Create a temporary read-only preview URL for the selected project. */
+export async function createProjectPreview(): Promise<string> {
+  const base = await resolveBase();
+  const data = await postJson<{ path: string }>("/api/preview", {});
+  const path = base === "/api" ? `/api${data.path}` : data.path;
+  return base.startsWith("http")
+    ? new URL(path, base).toString()
+    : new URL(path, window.location.origin).toString();
+}
+
 // ---------------------------------------------------------------- 业务
 
 export async function fetchHealth(): Promise<boolean> {
@@ -390,11 +407,13 @@ export async function sendAgent(
   skill?: string | null,
   resumeRunId?: string | null,
   resumeAnswer?: string | null,
+  expert?: string | null,
 ): Promise<AgentResponse> {
   return postJson<AgentResponse>("/agent", {
     text,
     session_id: sessionId,
     skill,
+    expert: expert ?? null,
     resume_run_id: resumeRunId,
     resume_answer: resumeAnswer,
   });
@@ -404,6 +423,99 @@ export async function sendAgent(
 
 export async function fetchSkills(): Promise<{ skills: SkillInfo[]; default: string }> {
   return request<{ skills: SkillInfo[]; default: string }>("/skills");
+}
+
+/** 从访问根内的目录 / zip 路径安装技能包（手机端在文件页找到路径后调它）。 */
+export async function installSkillFromPath(path: string): Promise<SkillInfo> {
+  const data = await postJson<{ ok: boolean; skill: SkillInfo }>("/skills/install", { path });
+  return data.skill;
+}
+
+/** 上传一个 zip 技能包安装（桌面端用）。 */
+export async function installSkillFromZip(file: File): Promise<SkillInfo> {
+  const base = await resolveBase();
+  const headers: Record<string, string> = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const fd = new FormData();
+  fd.append("file", file);
+  const data = await unwrap<{ ok: boolean; skill: SkillInfo }>(
+    await fetch(base + "/skills/install/upload", { method: "POST", headers, body: fd }),
+  );
+  return data.skill;
+}
+
+/** 卸载后装的技能；内置技能后端会拒绝。 */
+export async function uninstallSkill(id: string): Promise<void> {
+  await request<{ ok: boolean }>("/skills/" + encodeURIComponent(id), { method: "DELETE" });
+}
+
+// ---------------------------------------------------------------- 连接器
+
+export interface ConnectorInfo {
+  /** 连接器 id，例如 shell */
+  id: string;
+  /** 它对外暴露的工具（已去掉 mcp__<id>__ 前缀的本地名） */
+  tools: string[];
+}
+
+/** 已加载的外部连接器清单。连接器是服务端按配置启用的，前端只读。 */
+export async function fetchConnectors(): Promise<{
+  connectors: ConnectorInfo[];
+  /** 来自 .env 的 ENABLED_CONNECTORS 原值 */
+  enabled: string;
+}> {
+  return request<{ connectors: ConnectorInfo[]; enabled: string }>("/connectors");
+}
+
+// ---------------------------------------------------------------- 专家
+
+export interface ExpertInfo {
+  /** 专家 id，例如 notes-butler */
+  id: string;
+  name: string;
+  description: string;
+  /** 该专家启用（聚合）的技能 id 列表 */
+  skills: string[];
+  /** 覆盖的模型名（可选，缺省用全局） */
+  model_name: string | null;
+  /** 轮次预算（可选，缺省用全局 MAX_STEPS） */
+  max_turns: number | null;
+}
+
+/** 专家清单（与 /skills 对齐）。专家 = 人设 + 启用的技能集 + 模型档位 + 预算。 */
+export async function fetchExperts(): Promise<{ experts: ExpertInfo[]; default: string }> {
+  return request<{ experts: ExpertInfo[]; default: string }>("/experts");
+}
+
+// ---------------------------------------------------------------- 插件市场
+
+export interface PluginInfo {
+  /** 插件 id，例如 weekly-report */
+  id: string;
+  /** 展示名，例如「周报助手」 */
+  name: string;
+  /** 一句话说明它能干什么（给用户看的，不是给开发者看的） */
+  description: string;
+  /** 什么时候用得上：给出具体的触发说法 */
+  when_to_use: string;
+  version: string;
+  /** 是否已经装好（装了就不用再点「添加」） */
+  installed: boolean;
+  /** 是否需要操作这台电脑（要「外部服务」里的终端能力已开启） */
+  needs_shell: boolean;
+}
+
+/** 预置插件货架：能一键添加的能力包。 */
+export async function fetchPlugins(): Promise<{ plugins: PluginInfo[] }> {
+  return request<{ plugins: PluginInfo[] }>("/plugins");
+}
+
+/** 一键安装某个预置插件（点「添加」按钮走这里）。 */
+export async function installPlugin(pluginId: string): Promise<{ ok: boolean; skill: SkillInfo }> {
+  return request<{ ok: boolean; skill: SkillInfo }>(`/plugins/${encodeURIComponent(pluginId)}/install`, {
+    method: "POST",
+  });
 }
 
 // ---------------------------------------------------------------- 流式输出
@@ -420,6 +532,7 @@ export async function sendAgentStream(
   onEvent: (e: StreamEvent) => void,
   resumeRunId?: string | null,
   resumeAnswer?: string | null,
+  expert?: string | null,
 ): Promise<void> {
   const base = await resolveBase();
   const headers: Record<string, string> = { "Content-Type": "application/json" };
@@ -433,6 +546,7 @@ export async function sendAgentStream(
       text,
       session_id: sessionId,
       skill,
+      expert: expert ?? null,
       resume_run_id: resumeRunId,
       resume_answer: resumeAnswer,
     }),

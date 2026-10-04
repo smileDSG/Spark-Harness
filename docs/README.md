@@ -21,6 +21,9 @@
 15. `plans/2026-09-29-agent-latency-observability-plan.md`：Agent 延迟观测、Trace/Span 和回放验收方案。
 16. `reports/2026-09-29-worker-queue-recovery.md`：持久化 Worker 队列的 claim/reclaim、取消安全和恢复验收。
 17. `obsidian/54-M03持久化Worker队列恢复与取消.md`：本切片的实现理解、问题台账和面试问答。
+18. `reports/2026-10-04-latency-failed-trace-audit.md`：延迟 benchmark 90 条失败 Trace 的根因审计（answer 管道假影 / 判据假阴性 / 真实内容缺口）与 answer_quality 标注后的正式对比。
+19. `experts.md`、`connectors.md`、`skills-market.md`：扩展层（专家 / 连接器 / 技能市场）三个面的实现与使用文档。
+20. `../data/rag_eval_baseline.json`、`../data/rag_eval_holdout.json`、`../data/rag_eval_rerank.json`：RAG 接入 Agent Loop 后的开发集 / holdout / 重排评测产物。
 
 ## 目录说明
 
