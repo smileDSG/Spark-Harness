@@ -875,3 +875,11 @@
 - **结果：** 性能护栏通过（E2E P95 7.72→7.63s）；成本护栏不通过（+1.65%）；质量护栏 7/120 对随机回退；**`MAX_REPLANS=1` 不进默认配置**。baseline 失败 46→11 条，loop_replan 10→0；v1/v2 绝对 token 不可比（修复后汇总调用真实发生）。
 - **验证：** `test_latency_benchmark` + `test_summarize_recovery` + `test_eval_latency_trace` + `test_loop_stability_behavior` + `test_agent` 共 34 项；loop/session/tools/runtime/checkpoint/summary 等回归 91 项，均通过。
 - **边界：** 标注仍为 AI 预标注待人工抽检；残余项（观察压缩、0.0 KB 显示、判据同义词扩充、并发队列实验）见审计报告 v2 节。
+
+## 2026-10-04 Phase 97：容量显示、store 单测补账、并发排队实验
+
+- **容量显示：** `tools._human_size`（<1KB 用字节），list_files/glob_files 接入；修复 v2 审计遗留的"0.0 KB=空文件"误判根因。3 项测试。
+- **store 单测：** 专家（解析/校验/跳过/回落）8 项 + 连接器（启用/登记/元数据/隔离/冲突/免加载）12 项；测试隔离用唯一子目录规避 Windows rmtree 静默失败导致的跨测试污染。Phase 92 的 partial 项关闭。
+- **并发排队实验：** 真实 HTTP 栈（FastAPI + llama.cpp）6 路快问 + 8 路重任务；queue_wait 观测链路（HTTP→supervisor→outcome→traces）9/9 落库；429 排队超时文案与模型失败可区分；Phase B 队尾等待 59.77s，30 秒窗口只放行前 3 个重任务（容量事实，非缺陷）。报告与原始数据入库。
+- **验证：** test_tools_listing 3 + test_expert_store 8 + test_connector_manager 12，共 23 项通过；实验 verdict PASS。
+- **边界：** 单 worker 配置；单次采样非 P99 校准；实验账号/邀请码留存 auth 库。

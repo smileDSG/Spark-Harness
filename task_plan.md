@@ -443,3 +443,10 @@
 - [complete] v2 终判：性能护栏通过（E2E P95 7.72→7.63s、TTFT P95 0.230→0.215s）；成本护栏不通过（+1.65% token）；质量护栏 7/120 对随机回退；**`MAX_REPLANS=1` 不进默认配置**——v1 的"质量优势"（0.733 vs 0.704）确认为测量假影，干净测量下质量略差（0.942 vs 0.958）且更贵，性能优势仅 P95 -0.09s。
 - [complete] 修复效果：baseline 失败 46→11 条（假影 59 条全部消失），loop_replan 停止 10→0；注意 v1/v2 绝对 token 不可比（旧版汇总兜底路径不发起汇总模型调用，修复后真实执行）。
 - [partial] 残余项：观察压缩隐去内容（P1）、列表容量 24 字节显示成 0.0 KB 导致模型误判空文件（待修显示）、汇总意译再次漏字面词（fixture 同义词组需扩充，改判据需整轮重跑）、并发队列实验未设计。
+
+### Phase 97：容量显示修复 + 扩展层 store 单测 + 并发排队实验（2026-10-04）
+
+- [complete] 容量显示：`tools._human_size` 统一 list_files / glob_files 的容量格式，1 KB 以下用字节展示——修复"24 字节显示成 0.0 KB 被模型当成空文件"的误判（v2 复跑 4 条失败源于此）；`test_tools_listing.py` 3 项。
+- [complete] 扩展层 store 单测补账（Phase 92 的 partial）：`test_expert_store.py`（解析/校验/坏定义跳过/未知技能/默认回落，8 项）+ `test_connector_manager.py`（显式启用/前缀登记/缺省元数据/调用归一/坏包隔离/冲突拒绝/免加载查询，12 项）。
+- [complete] 并发排队实验：新增 `eval_queue_concurrency.py` 打真实 HTTP 栈；queue_wait 全采样落库（9/9 条 trace 非空，最高 59.77s），429 排队超时与模型失败明确可区分（5/8 重任务被 30 秒窗口拒绝）；报告 `docs/reports/2026-10-04-queue-concurrency-experiment.md`。延迟方案 Slice A 验收全部成立。
+- [partial] 多 worker/公平调度下的 queue_wait 分布未覆盖；实验为单次采样不构成 P99 校准；实验专用邀请码 QUEUE-EXP-2026 与账号 queue_exp 留在 auth 库中供复用。

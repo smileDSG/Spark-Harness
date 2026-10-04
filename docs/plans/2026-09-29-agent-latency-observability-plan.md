@@ -333,3 +333,13 @@ Slice D 隐私/保留         │
   成本更高，性能优势仅 P95 -0.09s。v1 的"质量优势"确认为测量假影。
 - 注意：v1/v2 绝对 token 不可比（修复后汇总模型调用真实发生）；并发队列实验仍待设计；
   残余项（观察压缩、列表 0.0 KB 显示、汇总意译判据扩充）见审计报告 v2 节。
+
+### 2026-10-04 并发排队实验：queue_wait 观测链路验证完成
+
+- 新增 `eval_queue_concurrency.py`：真实 HTTP 并发打点（6 路快问 + 8 路重任务）。
+- 结果：queue_wait 全采样落库（9/9 条 trace 非空，最高 59.77s）；429 排队超时
+  与模型失败明确可区分（5/8 重任务被 30 秒排队窗口拒绝，文案统一）。
+  报告见 [`docs/reports/2026-10-04-queue-concurrency-experiment.md`](../reports/2026-10-04-queue-concurrency-experiment.md)。
+- 至此 Slice A 的全部验收项在真实路径上成立（TTFT/queue/context/model/tool、429 分类、
+  queue_wait 落库）；剩余：多 worker/公平调度下的排队分布、P99 校准待真实流量积累，
+  Slice F OpenTelemetry 继续冻结。

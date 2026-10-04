@@ -307,6 +307,20 @@ def _clip(text, limit=30):
     return one_line if len(one_line) <= limit else one_line[:limit] + "…"
 
 
+def _human_size(num_bytes):
+    """列表容量给人看：小文件用字节展示。
+
+    统一用 KB 会让 24 字节显示成 "0.0 KB"，模型会把这当成"文件是空的"
+    并据此答错（2026-10-04 v2 审计：4 条失败源于此），所以 KB 以下用字节。
+    """
+    size = int(num_bytes)
+    if size < 1000:
+        return f"{size} B"
+    if size < 1000 * 1000:
+        return f"{round(size / 1000, 1)} KB"
+    return f"{round(size / (1000 * 1000), 1)} MB"
+
+
 # ---------- 读类工具 ----------
 
 
@@ -324,8 +338,7 @@ def tool_list_files(dir=""):
         if item.is_dir():
             lines.append(f"  [文件夹] {rel}/")
         else:
-            size_kb = round(item.stat().st_size / 1000, 1)
-            lines.append(f"  [文件]   {rel}  ({size_kb} KB)")
+            lines.append(f"  [文件]   {rel}  ({_human_size(item.stat().st_size)})")
     return "\n".join(lines)
 
 
@@ -377,7 +390,7 @@ def tool_glob_files(pattern="*.md", dir=""):
                 f"可以先调 list_files 看看目录里到底有什么。")
 
     lines = [f"匹配「{pattern}」的文件共 {len(hits)} 个："]
-    lines += [f"  {rel}  ({round(size / 1000, 1)} KB)" for rel, size in hits]
+    lines += [f"  {rel}  ({_human_size(size)})" for rel, size in hits]
     if truncated:
         lines.append(f"（还有更多未显示，最多只列 {MAX_GLOB_HITS} 个）")
     return "\n".join(lines)

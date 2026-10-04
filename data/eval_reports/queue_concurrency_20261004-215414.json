@@ -1,0 +1,159 @@
+{
+ "version": "queue_concurrency_v1",
+ "url": "http://127.0.0.1:8000",
+ "user": "queue_exp",
+ "started_at": "2026-10-04T13:52:48.581838+00:00",
+ "phase_a_direct": {
+  "rows": [
+   {
+    "status": 200,
+    "e2e_client_seconds": 1.541,
+    "queue_wait_seconds": 1.278149,
+    "stopped_by": "done",
+    "error": null
+   },
+   {
+    "status": 200,
+    "e2e_client_seconds": 0.829,
+    "queue_wait_seconds": 0.572252,
+    "stopped_by": "done",
+    "error": null
+   },
+   {
+    "status": 200,
+    "e2e_client_seconds": 0.577,
+    "queue_wait_seconds": 2.7e-05,
+    "stopped_by": "done",
+    "error": null
+   },
+   {
+    "status": 200,
+    "e2e_client_seconds": 1.749,
+    "queue_wait_seconds": 1.5098,
+    "stopped_by": "done",
+    "error": null
+   },
+   {
+    "status": 200,
+    "e2e_client_seconds": 1.063,
+    "queue_wait_seconds": 0.823642,
+    "stopped_by": "done",
+    "error": null
+   },
+   {
+    "status": 200,
+    "e2e_client_seconds": 1.308,
+    "queue_wait_seconds": 1.034179,
+    "stopped_by": "done",
+    "error": null
+   }
+  ],
+  "summary": {
+   "n": 6,
+   "http_200": 6,
+   "http_429": 0,
+   "other_status": [],
+   "queue_wait_samples": 6,
+   "queue_wait_max": 1.51,
+   "queue_wait_p50": 0.824,
+   "e2e_client_max": 1.749,
+   "errors": []
+  }
+ },
+ "phase_b_heavy": {
+  "rows": [
+   {
+    "status": 200,
+    "e2e_client_seconds": 23.333,
+    "queue_wait_seconds": 0.000559,
+    "stopped_by": "budget_guard",
+    "error": null
+   },
+   {
+    "status": 429,
+    "e2e_client_seconds": 30.02,
+    "queue_wait_seconds": null,
+    "stopped_by": null,
+    "error": "排队等待超过 30 秒仍未轮到，请稍后重试。"
+   },
+   {
+    "status": 200,
+    "e2e_client_seconds": 84.205,
+    "queue_wait_seconds": 59.772265,
+    "stopped_by": "budget_guard",
+    "error": null
+   },
+   {
+    "status": 429,
+    "e2e_client_seconds": 30.019,
+    "queue_wait_seconds": null,
+    "stopped_by": null,
+    "error": "排队等待超过 30 秒仍未轮到，请稍后重试。"
+   },
+   {
+    "status": 429,
+    "e2e_client_seconds": 30.019,
+    "queue_wait_seconds": null,
+    "stopped_by": null,
+    "error": "排队等待超过 30 秒仍未轮到，请稍后重试。"
+   },
+   {
+    "status": 429,
+    "e2e_client_seconds": 30.019,
+    "queue_wait_seconds": null,
+    "stopped_by": null,
+    "error": "排队等待超过 30 秒仍未轮到，请稍后重试。"
+   },
+   {
+    "status": 200,
+    "e2e_client_seconds": 59.8,
+    "queue_wait_seconds": 23.290474,
+    "stopped_by": "budget_guard",
+    "error": null
+   },
+   {
+    "status": 429,
+    "e2e_client_seconds": 30.032,
+    "queue_wait_seconds": null,
+    "stopped_by": null,
+    "error": "排队等待超过 30 秒仍未轮到，请稍后重试。"
+   }
+  ],
+  "summary": {
+   "n": 8,
+   "http_200": 3,
+   "http_429": 5,
+   "other_status": [],
+   "queue_wait_samples": 3,
+   "queue_wait_max": 59.772,
+   "queue_wait_p50": 0.001,
+   "e2e_client_max": 84.205,
+   "errors": [
+    "排队等待超过 30 秒仍未轮到，请稍后重试。",
+    "排队等待超过 30 秒仍未轮到，请稍后重试。",
+    "排队等待超过 30 秒仍未轮到，请稍后重试。",
+    "排队等待超过 30 秒仍未轮到，请稍后重试。",
+    "排队等待超过 30 秒仍未轮到，请稍后重试。"
+   ]
+  }
+ },
+ "traces": {
+  "trace_rows": 9,
+  "with_queue_wait": 9,
+  "queue_wait_values": [
+   2.7e-05,
+   0.572252,
+   0.823642,
+   1.034179,
+   1.278149,
+   1.5098,
+   0.000559,
+   23.290474,
+   59.772265
+  ],
+  "stopped_by": [
+   "budget_guard",
+   "done"
+  ]
+ }
+}
