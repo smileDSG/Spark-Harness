@@ -1,0 +1,2 @@
+cas_conflict: recompute
+action: stop_and_recompute

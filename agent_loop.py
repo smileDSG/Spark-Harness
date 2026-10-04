@@ -2379,7 +2379,7 @@ def _replan(state, budget, trace, verbose=False, emit=None, model=None):
     return True
 
 
-def _summarize(state, budget, trace, verbose=False, emit=None, model=None):
+def _summarize(state, budget, trace, verbose=False, emit=None, model=None, fallback_text=""):
     """FINISH 动作：把各步结果汇总成给用户的答案（不能省，否则暴露中间产物）。"""
     if not state.plan:
         return getattr(state, "last_result", None) or ""
@@ -2388,10 +2388,17 @@ def _summarize(state, budget, trace, verbose=False, emit=None, model=None):
     for s in state.plan:
         if s.status == "done" and s.result:
             info_lines.append(f"· {s.goal}\n  {_brief(s.result, STEP_RESULT_CHARS)}")
+        elif s.status == "blocked" and s.result:
+            # blocked = 有实际产出但验收标准未逐字满足；内容必须进入汇总，
+            # 否则最后一步没过验收时，整轮已产出的答案会被替换成兜底文案。
+            info_lines.append(f"· {s.goal}\n  {_brief(s.result, STEP_RESULT_CHARS)}")
         elif s.status == "failed":
             info_lines.append(f"· {s.goal}（这一步没做成）")
 
     if not info_lines:
+        recovery = (fallback_text or "").strip() or (getattr(state, "last_result", "") or "").strip()
+        if recovery:
+            return recovery
         return "这一步都没查到内容，我没能回答这个问题。请换个说法或补充一点信息。"
 
     prompt = SUMMARIZE_PROMPT.format(goal=state.goal, info="\n".join(info_lines))
@@ -2878,6 +2885,7 @@ def _run_impl(
         state.ask = _needs_clarification(user_text, history)
 
     answer = ""
+    last_execution_text = ""   # 最后一轮 EXECUTE 的实际产出；收口兜底时优先于固定文案
     stopped_by = "approval_denied" if approval_denied else "done"
     guard = 0
     max_actions = 4 + config.MAX_STEPS * 2 + config.MAX_REPLANS * 2   # 防兜底失效时无限循环
@@ -2953,6 +2961,8 @@ def _run_impl(
                 expert=expert_manifest, event_sink=event_sink,
             )
             approved_action = None
+            if execution_out is not None and (execution_out.get("text") or "").strip():
+                last_execution_text = execution_out["text"]
             if execution_out is not None and execution_out.get("stopped_by") in (
                 "approval_required", "unknown_operation_result"
             ):
@@ -3070,7 +3080,7 @@ def _run_impl(
         answer = f"运行已取消：{cancel_requested_reason or 'user_requested'}。"
     elif stopped_by != "ask_user":
         answer = _summarize(state, budget, trace, verbose, emit=emit_event,
-                            model=model_override)
+                            model=model_override, fallback_text=last_execution_text)
         if budget.reason() == "time_budget":
             answer = errors.MSG_TIME_BUDGET.format(seconds=config.MAX_SECONDS) + "\n\n" + answer
         elif budget.reason() == "token_budget":

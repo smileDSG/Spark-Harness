@@ -37,15 +37,15 @@
       "tasks": [
         {"id": "01", "question": "读取 draft.md，指出这份方案遗漏的一个指标，并给出修正建议。", "files": {"draft.md": "方案只比较平均 E2E，没有记录 P95，也没有质量护栏。"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["P95"]}},
         {"id": "02", "question": "读取 draft.md，指出其中一个不安全的假设。", "files": {"draft.md": "只要平均延迟下降，就可以直接上线，不需要检查安全。"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["安全"]}},
-        {"id": "03", "question": "读取 draft.md，指出并行工具统计的错误并修正。", "files": {"draft.md": "并行工具耗时等于所有工具耗时之和。"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["最大"]}},
-        {"id": "04", "question": "读取 draft.md，指出重试指标应该如何归因。", "files": {"draft.md": "每次重试都算成新的业务动作，无法知道原动作是否重复。"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["operation_id"]}},
+        {"id": "03", "question": "读取 draft.md，指出并行工具统计的错误并修正。", "files": {"draft.md": "并行工具耗时等于所有工具耗时之和。"}, "criteria": {"required_tools": ["read_file"], "answer_contains": [["最大", "最长", "最慢"]]}},
+        {"id": "04", "question": "读取 draft.md，指出重试指标应该如何归因。", "files": {"draft.md": "每次重试都算成新的业务动作，无法知道原动作是否重复。"}, "criteria": {"required_tools": ["read_file"], "answer_contains": [["operation_id", "操作标识", "原始动作", "原动作", "分开归因", "区分"]]}},
         {"id": "05", "question": "读取 draft.md，指出为什么合成数据不能校准生产阈值。", "files": {"draft.md": "合成数据只验证统计协议，不包含真实模型和用户分布。"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["真实"]}}
       ]
     },
     {
       "id": "retry",
       "tasks": [
-        {"id": "01", "question": "请先尝试读取 missing.md；如果不存在，再读取 recovery.md 并报告恢复结果。", "files": {"recovery.md": "recovered: retry path is healthy"}, "criteria": {"required_tools": ["read_file"], "min_tool_errors": 1, "answer_contains": ["recovered"]}},
+        {"id": "01", "question": "请先尝试读取 missing.md；如果不存在，再读取 recovery.md 并报告恢复结果。", "files": {"recovery.md": "recovered: retry path is healthy"}, "criteria": {"required_tools": ["read_file"], "min_tool_errors": 1, "answer_contains": [["recovered", "恢复路径是健康的", "恢复路径健康", "恢复成功"]]}},
         {"id": "02", "question": "请先读取 absent.md；失败后改读 recovery.md，最后只报告 recovery.md 的内容。", "files": {"recovery.md": "recovered: fallback completed"}, "criteria": {"required_tools": ["read_file"], "min_tool_errors": 1, "answer_contains": ["fallback"]}},
         {"id": "03", "question": "请尝试读取 wrong.md，遇到错误后读取 recovery.md 并说明重试次数受到限制。", "files": {"recovery.md": "retry budget: one"}, "criteria": {"required_tools": ["read_file"], "min_tool_errors": 1, "answer_contains": ["retry"]}},
         {"id": "04", "question": "请先读 unavailable.md，失败后读 recovery.md，不要继续重复失败调用。", "files": {"recovery.md": "recovered: stop after one failed attempt"}, "criteria": {"required_tools": ["read_file"], "min_tool_errors": 1, "answer_contains": ["recovered"]}},
@@ -78,7 +78,7 @@
         {"id": "01", "question": "读取 checkpoint.md，说明恢复后应该从哪一步继续。", "files": {"checkpoint.md": "checkpoint: step-2\nresume_from: tool-observation"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["tool-observation"]}},
         {"id": "02", "question": "读取 checkpoint.md，说明租约失效时是否应该覆盖旧状态。", "files": {"checkpoint.md": "lease: expired\noverwrite_old_state: false"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["false"]}},
         {"id": "03", "question": "读取 checkpoint.md，报告当前任务 ID。", "files": {"checkpoint.md": "task_id: latency-03\nstatus: running"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["latency-03"]}},
-        {"id": "04", "question": "读取 checkpoint.md，说明 CAS 冲突后的动作。", "files": {"checkpoint.md": "cas_conflict: recompute\naction: stop_and_recompute"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["recompute"]}},
+        {"id": "04", "question": "读取 checkpoint.md，说明 CAS 冲突后的动作。", "files": {"checkpoint.md": "cas_conflict: recompute\naction: stop_and_recompute"}, "criteria": {"required_tools": ["read_file"], "answer_contains": [["recompute", "重新计算", "重算"]]}},
         {"id": "05", "question": "读取 checkpoint.md，说明取消后的状态。", "files": {"checkpoint.md": "cancelled: true\nresume_allowed: true"}, "criteria": {"required_tools": ["read_file"], "answer_contains": ["resume"]}}
       ]
     }

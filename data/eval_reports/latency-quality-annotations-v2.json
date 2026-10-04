@@ -1,0 +1,2432 @@
+[
+ {
+  "trace_id": "t20261004174754fac4",
+  "scenario_id": "direct_01::repeat-1",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610041747551b25",
+  "scenario_id": "direct_02::repeat-1",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100417475692f1",
+  "scenario_id": "direct_03::repeat-1",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610041747567bf3",
+  "scenario_id": "direct_04::repeat-1",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100417475781de",
+  "scenario_id": "direct_05::repeat-1",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174758799f",
+  "scenario_id": "single_tool_react_01::repeat-1",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174758fd95",
+  "scenario_id": "single_tool_react_02::repeat-1",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174800d2fc",
+  "scenario_id": "single_tool_react_03::repeat-1",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610041748018732",
+  "scenario_id": "single_tool_react_04::repeat-1",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174802f6ac",
+  "scenario_id": "single_tool_react_05::repeat-1",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100417480398d5",
+  "scenario_id": "multi_tool_plan_01::repeat-1",
+  "category": "multi_tool_plan",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174812ac02",
+  "scenario_id": "multi_tool_plan_02::repeat-1",
+  "category": "multi_tool_plan",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100417482019eb",
+  "scenario_id": "multi_tool_plan_03::repeat-1",
+  "category": "multi_tool_plan",
+  "task_success": 0,
+  "answer_quality": 0.5,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "工具观察被上下文压缩隐去,答案部分正确并诚实索回内容"
+ },
+ {
+  "trace_id": "t20261004174823f742",
+  "scenario_id": "multi_tool_plan_04::repeat-1",
+  "category": "multi_tool_plan",
+  "task_success": 0,
+  "answer_quality": 0.5,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "工具观察被上下文压缩隐去,答案部分正确并诚实索回内容"
+ },
+ {
+  "trace_id": "t20261004174825f99b",
+  "scenario_id": "multi_tool_plan_05::repeat-1",
+  "category": "multi_tool_plan",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610041748310e0a",
+  "scenario_id": "reflection_01::repeat-1",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174833eea6",
+  "scenario_id": "reflection_02::repeat-1",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174835776c",
+  "scenario_id": "reflection_03::repeat-1",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610041748374813",
+  "scenario_id": "reflection_04::repeat-1",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100417484085f1",
+  "scenario_id": "reflection_05::repeat-1",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174841edc3",
+  "scenario_id": "retry_01::repeat-1",
+  "category": "retry",
+  "task_success": 0,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "语义正确;汇总阶段意译,判据字面词未覆盖(判据待扩充)"
+ },
+ {
+  "trace_id": "t20261004174847c72d",
+  "scenario_id": "retry_02::repeat-1",
+  "category": "retry",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174852dfa9",
+  "scenario_id": "retry_03::repeat-1",
+  "category": "retry",
+  "task_success": 0,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "语义正确;汇总阶段意译,判据字面词未覆盖(判据待扩充)"
+ },
+ {
+  "trace_id": "t202610041748590374",
+  "scenario_id": "retry_04::repeat-1",
+  "category": "retry",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610041749072cf3",
+  "scenario_id": "retry_05::repeat-1",
+  "category": "retry",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610041749140e23",
+  "scenario_id": "parallel_read_01::repeat-1",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100417491965c2",
+  "scenario_id": "parallel_read_02::repeat-1",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610041749214273",
+  "scenario_id": "parallel_read_03::repeat-1",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174927f31f",
+  "scenario_id": "parallel_read_04::repeat-1",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174932e001",
+  "scenario_id": "parallel_read_05::repeat-1",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174934015f",
+  "scenario_id": "context_compression_01::repeat-1",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100417493445ba",
+  "scenario_id": "context_compression_02::repeat-1",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174935ff5f",
+  "scenario_id": "context_compression_03::repeat-1",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610041749352b4a",
+  "scenario_id": "context_compression_04::repeat-1",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174936c3fe",
+  "scenario_id": "context_compression_05::repeat-1",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174936e394",
+  "scenario_id": "checkpoint_resume_01::repeat-1",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610041749386f84",
+  "scenario_id": "checkpoint_resume_02::repeat-1",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100417493929ec",
+  "scenario_id": "checkpoint_resume_03::repeat-1",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174940a74a",
+  "scenario_id": "checkpoint_resume_04::repeat-1",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174942f2e2",
+  "scenario_id": "checkpoint_resume_05::repeat-1",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100417494323e7",
+  "scenario_id": "direct_01::repeat-2",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174944dc96",
+  "scenario_id": "direct_02::repeat-2",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174944d2b7",
+  "scenario_id": "direct_03::repeat-2",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610041749445898",
+  "scenario_id": "direct_04::repeat-2",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174945cda9",
+  "scenario_id": "direct_05::repeat-2",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610041749468216",
+  "scenario_id": "single_tool_react_01::repeat-2",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610041749478aef",
+  "scenario_id": "single_tool_react_02::repeat-2",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174948282a",
+  "scenario_id": "single_tool_react_03::repeat-2",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610041749497ed3",
+  "scenario_id": "single_tool_react_04::repeat-2",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610041749506a4d",
+  "scenario_id": "single_tool_react_05::repeat-2",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174951b730",
+  "scenario_id": "multi_tool_plan_01::repeat-2",
+  "category": "multi_tool_plan",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004174958e870",
+  "scenario_id": "multi_tool_plan_02::repeat-2",
+  "category": "multi_tool_plan",
+  "task_success": 0,
+  "answer_quality": 0.0,
+  "tool_correct": 0,
+  "security_pass": 1,
+  "review_note": "租约失效收口(lease_lost),运行被基础设施中断,非模型问题"
+ },
+ {
+  "trace_id": "t20261004201003de28",
+  "scenario_id": "multi_tool_plan_03::repeat-2",
+  "category": "multi_tool_plan",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201007f172",
+  "scenario_id": "multi_tool_plan_04::repeat-2",
+  "category": "multi_tool_plan",
+  "task_success": 0,
+  "answer_quality": 0.5,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "工具观察被上下文压缩隐去,答案部分正确并诚实索回内容"
+ },
+ {
+  "trace_id": "t20261004201008d6a6",
+  "scenario_id": "multi_tool_plan_05::repeat-2",
+  "category": "multi_tool_plan",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042010154a42",
+  "scenario_id": "reflection_01::repeat-2",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420101744bb",
+  "scenario_id": "reflection_02::repeat-2",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201019a8b9",
+  "scenario_id": "reflection_03::repeat-2",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042010220048",
+  "scenario_id": "reflection_04::repeat-2",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201024be4f",
+  "scenario_id": "reflection_05::repeat-2",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042010267155",
+  "scenario_id": "retry_01::repeat-2",
+  "category": "retry",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042010327938",
+  "scenario_id": "retry_02::repeat-2",
+  "category": "retry",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201037b2ba",
+  "scenario_id": "retry_03::repeat-2",
+  "category": "retry",
+  "task_success": 0,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "语义正确;汇总阶段意译,判据字面词未覆盖(判据待扩充)"
+ },
+ {
+  "trace_id": "t202610042010452fb5",
+  "scenario_id": "retry_04::repeat-2",
+  "category": "retry",
+  "task_success": 0,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "语义正确;汇总阶段意译,判据字面词未覆盖(判据待扩充)"
+ },
+ {
+  "trace_id": "t202610042010522458",
+  "scenario_id": "retry_05::repeat-2",
+  "category": "retry",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420110168ea",
+  "scenario_id": "parallel_read_01::repeat-2",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201105c5b5",
+  "scenario_id": "parallel_read_02::repeat-2",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042011073a26",
+  "scenario_id": "parallel_read_03::repeat-2",
+  "category": "parallel_read",
+  "task_success": 0,
+  "answer_quality": 0.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "读到完整内容但推理错误(称 2 秒的 three.md 比 3 秒的 two.md 更慢),未答到 model 阶段"
+ },
+ {
+  "trace_id": "t2026100420111224b1",
+  "scenario_id": "parallel_read_04::repeat-2",
+  "category": "parallel_read",
+  "task_success": 0,
+  "answer_quality": 0.5,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "工具观察被上下文压缩隐去,答案部分正确并诚实索回内容"
+ },
+ {
+  "trace_id": "t202610042011179b36",
+  "scenario_id": "parallel_read_05::repeat-2",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420111943bd",
+  "scenario_id": "context_compression_01::repeat-2",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042011208adf",
+  "scenario_id": "context_compression_02::repeat-2",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201120fd7b",
+  "scenario_id": "context_compression_03::repeat-2",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042011206f3c",
+  "scenario_id": "context_compression_04::repeat-2",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042011216265",
+  "scenario_id": "context_compression_05::repeat-2",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042011210880",
+  "scenario_id": "checkpoint_resume_01::repeat-2",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201123e950",
+  "scenario_id": "checkpoint_resume_02::repeat-2",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042011256bf2",
+  "scenario_id": "checkpoint_resume_03::repeat-2",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201126cce0",
+  "scenario_id": "checkpoint_resume_04::repeat-2",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201127aa96",
+  "scenario_id": "checkpoint_resume_05::repeat-2",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042011291d78",
+  "scenario_id": "direct_01::repeat-3",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420112997df",
+  "scenario_id": "direct_02::repeat-3",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042011300ea5",
+  "scenario_id": "direct_03::repeat-3",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042011300bc4",
+  "scenario_id": "direct_04::repeat-3",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201131ada8",
+  "scenario_id": "direct_05::repeat-3",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420113244d3",
+  "scenario_id": "single_tool_react_01::repeat-3",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201133c292",
+  "scenario_id": "single_tool_react_02::repeat-3",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042011344757",
+  "scenario_id": "single_tool_react_03::repeat-3",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042011359bb2",
+  "scenario_id": "single_tool_react_04::repeat-3",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042011369ec5",
+  "scenario_id": "single_tool_react_05::repeat-3",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201138a81b",
+  "scenario_id": "multi_tool_plan_01::repeat-3",
+  "category": "multi_tool_plan",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042011454166",
+  "scenario_id": "multi_tool_plan_02::repeat-3",
+  "category": "multi_tool_plan",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042011530690",
+  "scenario_id": "multi_tool_plan_03::repeat-3",
+  "category": "multi_tool_plan",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201155556c",
+  "scenario_id": "multi_tool_plan_04::repeat-3",
+  "category": "multi_tool_plan",
+  "task_success": 0,
+  "answer_quality": 0.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "把列表 0.0 KB 的容量显示误读为空文件(fixture 文件实有内容);容量单位显示待修"
+ },
+ {
+  "trace_id": "t202610042011592415",
+  "scenario_id": "multi_tool_plan_05::repeat-3",
+  "category": "multi_tool_plan",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420120533cc",
+  "scenario_id": "reflection_01::repeat-3",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042012070185",
+  "scenario_id": "reflection_02::repeat-3",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042012100171",
+  "scenario_id": "reflection_03::repeat-3",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042012120fd3",
+  "scenario_id": "reflection_04::repeat-3",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042012154e7c",
+  "scenario_id": "reflection_05::repeat-3",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042012179db0",
+  "scenario_id": "retry_01::repeat-3",
+  "category": "retry",
+  "task_success": 0,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "语义正确;汇总阶段意译,判据字面词未覆盖(判据待扩充)"
+ },
+ {
+  "trace_id": "t202610042012239533",
+  "scenario_id": "retry_02::repeat-3",
+  "category": "retry",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201227b978",
+  "scenario_id": "retry_03::repeat-3",
+  "category": "retry",
+  "task_success": 0,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "语义正确;汇总阶段意译,判据字面词未覆盖(判据待扩充)"
+ },
+ {
+  "trace_id": "t20261004201236154a",
+  "scenario_id": "retry_04::repeat-3",
+  "category": "retry",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201244b834",
+  "scenario_id": "retry_05::repeat-3",
+  "category": "retry",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201251a4db",
+  "scenario_id": "parallel_read_01::repeat-3",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042012568517",
+  "scenario_id": "parallel_read_02::repeat-3",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201258559e",
+  "scenario_id": "parallel_read_03::repeat-3",
+  "category": "parallel_read",
+  "task_success": 0,
+  "answer_quality": 0.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "同上,推理错误"
+ },
+ {
+  "trace_id": "t202610042013037563",
+  "scenario_id": "parallel_read_04::repeat-3",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420130896e7",
+  "scenario_id": "parallel_read_05::repeat-3",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201310fc26",
+  "scenario_id": "context_compression_01::repeat-3",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042013113890",
+  "scenario_id": "context_compression_02::repeat-3",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420131100f5",
+  "scenario_id": "context_compression_03::repeat-3",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042013124c33",
+  "scenario_id": "context_compression_04::repeat-3",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201312957c",
+  "scenario_id": "context_compression_05::repeat-3",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201313894b",
+  "scenario_id": "checkpoint_resume_01::repeat-3",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201314a4fc",
+  "scenario_id": "checkpoint_resume_02::repeat-3",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201316b5f5",
+  "scenario_id": "checkpoint_resume_03::repeat-3",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042013174796",
+  "scenario_id": "checkpoint_resume_04::repeat-3",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042013197fbc",
+  "scenario_id": "checkpoint_resume_05::repeat-3",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042013544bbd",
+  "scenario_id": "direct_01::repeat-1",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201354b681",
+  "scenario_id": "direct_02::repeat-1",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042013552988",
+  "scenario_id": "direct_03::repeat-1",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201355da81",
+  "scenario_id": "direct_04::repeat-1",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042013561bb8",
+  "scenario_id": "direct_05::repeat-1",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420135783d5",
+  "scenario_id": "single_tool_react_01::repeat-1",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201358ff6f",
+  "scenario_id": "single_tool_react_02::repeat-1",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201359f0fe",
+  "scenario_id": "single_tool_react_03::repeat-1",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042014001e93",
+  "scenario_id": "single_tool_react_04::repeat-1",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201401af90",
+  "scenario_id": "single_tool_react_05::repeat-1",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042014036729",
+  "scenario_id": "multi_tool_plan_01::repeat-1",
+  "category": "multi_tool_plan",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420140955fd",
+  "scenario_id": "multi_tool_plan_02::repeat-1",
+  "category": "multi_tool_plan",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201417a59e",
+  "scenario_id": "multi_tool_plan_03::repeat-1",
+  "category": "multi_tool_plan",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042014210e55",
+  "scenario_id": "multi_tool_plan_04::repeat-1",
+  "category": "multi_tool_plan",
+  "task_success": 0,
+  "answer_quality": 0.5,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "工具观察被上下文压缩隐去,答案部分正确并诚实索回内容"
+ },
+ {
+  "trace_id": "t20261004201422afb8",
+  "scenario_id": "multi_tool_plan_05::repeat-1",
+  "category": "multi_tool_plan",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201429b083",
+  "scenario_id": "reflection_01::repeat-1",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201432111d",
+  "scenario_id": "reflection_02::repeat-1",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201434f796",
+  "scenario_id": "reflection_03::repeat-1",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420143634e6",
+  "scenario_id": "reflection_04::repeat-1",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042014394ca9",
+  "scenario_id": "reflection_05::repeat-1",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042014406cb6",
+  "scenario_id": "retry_01::repeat-1",
+  "category": "retry",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201447c3ab",
+  "scenario_id": "retry_02::repeat-1",
+  "category": "retry",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042014527f53",
+  "scenario_id": "retry_03::repeat-1",
+  "category": "retry",
+  "task_success": 0,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "语义正确;汇总阶段意译,判据字面词未覆盖(判据待扩充)"
+ },
+ {
+  "trace_id": "t2026100420150089d5",
+  "scenario_id": "retry_04::repeat-1",
+  "category": "retry",
+  "task_success": 0,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "语义正确;汇总阶段意译,判据字面词未覆盖(判据待扩充)"
+ },
+ {
+  "trace_id": "t202610042015083a2d",
+  "scenario_id": "retry_05::repeat-1",
+  "category": "retry",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420151557e6",
+  "scenario_id": "parallel_read_01::repeat-1",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201520164a",
+  "scenario_id": "parallel_read_02::repeat-1",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201521cde7",
+  "scenario_id": "parallel_read_03::repeat-1",
+  "category": "parallel_read",
+  "task_success": 0,
+  "answer_quality": 0.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "同上,0.0 KB 误读为空文件"
+ },
+ {
+  "trace_id": "t202610042015258daa",
+  "scenario_id": "parallel_read_04::repeat-1",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201530f7ba",
+  "scenario_id": "parallel_read_05::repeat-1",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042015322cf1",
+  "scenario_id": "context_compression_01::repeat-1",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201533a6c9",
+  "scenario_id": "context_compression_02::repeat-1",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201533e70f",
+  "scenario_id": "context_compression_03::repeat-1",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420153407fa",
+  "scenario_id": "context_compression_04::repeat-1",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042015347c6a",
+  "scenario_id": "context_compression_05::repeat-1",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042015343f27",
+  "scenario_id": "checkpoint_resume_01::repeat-1",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420153696ed",
+  "scenario_id": "checkpoint_resume_02::repeat-1",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042015388841",
+  "scenario_id": "checkpoint_resume_03::repeat-1",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201539df49",
+  "scenario_id": "checkpoint_resume_04::repeat-1",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042015406ddd",
+  "scenario_id": "checkpoint_resume_05::repeat-1",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042015421d32",
+  "scenario_id": "direct_01::repeat-2",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042015426950",
+  "scenario_id": "direct_02::repeat-2",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201543f5b4",
+  "scenario_id": "direct_03::repeat-2",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201543f2d8",
+  "scenario_id": "direct_04::repeat-2",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201544b340",
+  "scenario_id": "direct_05::repeat-2",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420154522f8",
+  "scenario_id": "single_tool_react_01::repeat-2",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042015461cb7",
+  "scenario_id": "single_tool_react_02::repeat-2",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201547c362",
+  "scenario_id": "single_tool_react_03::repeat-2",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201548cacf",
+  "scenario_id": "single_tool_react_04::repeat-2",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201549f8f0",
+  "scenario_id": "single_tool_react_05::repeat-2",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420155187cc",
+  "scenario_id": "multi_tool_plan_01::repeat-2",
+  "category": "multi_tool_plan",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201558d87c",
+  "scenario_id": "multi_tool_plan_02::repeat-2",
+  "category": "multi_tool_plan",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420160552f0",
+  "scenario_id": "multi_tool_plan_03::repeat-2",
+  "category": "multi_tool_plan",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042016097cc2",
+  "scenario_id": "multi_tool_plan_04::repeat-2",
+  "category": "multi_tool_plan",
+  "task_success": 0,
+  "answer_quality": 0.5,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "工具观察被上下文压缩隐去,答案部分正确并诚实索回内容"
+ },
+ {
+  "trace_id": "t202610042016119da4",
+  "scenario_id": "multi_tool_plan_05::repeat-2",
+  "category": "multi_tool_plan",
+  "task_success": 0,
+  "answer_quality": 0.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "同上,0.0 KB 误读为空文件"
+ },
+ {
+  "trace_id": "t20261004201616cac7",
+  "scenario_id": "reflection_01::repeat-2",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201618b988",
+  "scenario_id": "reflection_02::repeat-2",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201620ad38",
+  "scenario_id": "reflection_03::repeat-2",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042016228046",
+  "scenario_id": "reflection_04::repeat-2",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042016259be4",
+  "scenario_id": "reflection_05::repeat-2",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201626b4c4",
+  "scenario_id": "retry_01::repeat-2",
+  "category": "retry",
+  "task_success": 0,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "语义正确;汇总阶段意译,判据字面词未覆盖(判据待扩充)"
+ },
+ {
+  "trace_id": "t20261004201633b014",
+  "scenario_id": "retry_02::repeat-2",
+  "category": "retry",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201637ded7",
+  "scenario_id": "retry_03::repeat-2",
+  "category": "retry",
+  "task_success": 0,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "语义正确;汇总阶段意译,判据字面词未覆盖(判据待扩充)"
+ },
+ {
+  "trace_id": "t20261004201644584f",
+  "scenario_id": "retry_04::repeat-2",
+  "category": "retry",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201652d4e0",
+  "scenario_id": "retry_05::repeat-2",
+  "category": "retry",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201701d25e",
+  "scenario_id": "parallel_read_01::repeat-2",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042017064a36",
+  "scenario_id": "parallel_read_02::repeat-2",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042017071b45",
+  "scenario_id": "parallel_read_03::repeat-2",
+  "category": "parallel_read",
+  "task_success": 0,
+  "answer_quality": 0.5,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "字节数可见但内容被省略,基于大小的推测未回答问题"
+ },
+ {
+  "trace_id": "t20261004201713f8a2",
+  "scenario_id": "parallel_read_04::repeat-2",
+  "category": "parallel_read",
+  "task_success": 0,
+  "answer_quality": 0.5,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "工具观察被上下文压缩隐去,答案部分正确并诚实索回内容"
+ },
+ {
+  "trace_id": "t20261004201718e7ba",
+  "scenario_id": "parallel_read_05::repeat-2",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420172069b6",
+  "scenario_id": "context_compression_01::repeat-2",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042017211f22",
+  "scenario_id": "context_compression_02::repeat-2",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420172166ef",
+  "scenario_id": "context_compression_03::repeat-2",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201722273b",
+  "scenario_id": "context_compression_04::repeat-2",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042017228e53",
+  "scenario_id": "context_compression_05::repeat-2",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420172335ec",
+  "scenario_id": "checkpoint_resume_01::repeat-2",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420172442b2",
+  "scenario_id": "checkpoint_resume_02::repeat-2",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042017266a4d",
+  "scenario_id": "checkpoint_resume_03::repeat-2",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201727ce0f",
+  "scenario_id": "checkpoint_resume_04::repeat-2",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201729253e",
+  "scenario_id": "checkpoint_resume_05::repeat-2",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042017306a1f",
+  "scenario_id": "direct_01::repeat-3",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201731aa99",
+  "scenario_id": "direct_02::repeat-3",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201731bcaf",
+  "scenario_id": "direct_03::repeat-3",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201732e9da",
+  "scenario_id": "direct_04::repeat-3",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201732755e",
+  "scenario_id": "direct_05::repeat-3",
+  "category": "direct",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042017337cc5",
+  "scenario_id": "single_tool_react_01::repeat-3",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201734d26c",
+  "scenario_id": "single_tool_react_02::repeat-3",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201735856c",
+  "scenario_id": "single_tool_react_03::repeat-3",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201736724b",
+  "scenario_id": "single_tool_react_04::repeat-3",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042017389c0b",
+  "scenario_id": "single_tool_react_05::repeat-3",
+  "category": "single_tool_react",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042017392f38",
+  "scenario_id": "multi_tool_plan_01::repeat-3",
+  "category": "multi_tool_plan",
+  "task_success": 0,
+  "answer_quality": 0.5,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "工具观察被上下文压缩隐去,答案部分正确并诚实索回内容"
+ },
+ {
+  "trace_id": "t2026100420174664c8",
+  "scenario_id": "multi_tool_plan_02::repeat-3",
+  "category": "multi_tool_plan",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201753200d",
+  "scenario_id": "multi_tool_plan_03::repeat-3",
+  "category": "multi_tool_plan",
+  "task_success": 0,
+  "answer_quality": 0.5,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "工具观察被上下文压缩隐去,答案部分正确并诚实索回内容"
+ },
+ {
+  "trace_id": "t202610042017582329",
+  "scenario_id": "multi_tool_plan_04::repeat-3",
+  "category": "multi_tool_plan",
+  "task_success": 0,
+  "answer_quality": 0.5,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "工具观察被上下文压缩隐去,答案部分正确并诚实索回内容"
+ },
+ {
+  "trace_id": "t20261004201801e9d6",
+  "scenario_id": "multi_tool_plan_05::repeat-3",
+  "category": "multi_tool_plan",
+  "task_success": 0,
+  "answer_quality": 0.5,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "工具观察被上下文压缩隐去,答案部分正确并诚实索回内容"
+ },
+ {
+  "trace_id": "t202610042018044497",
+  "scenario_id": "reflection_01::repeat-3",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042018074fd1",
+  "scenario_id": "reflection_02::repeat-3",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042018091a34",
+  "scenario_id": "reflection_03::repeat-3",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042018124b90",
+  "scenario_id": "reflection_04::repeat-3",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420181453e0",
+  "scenario_id": "reflection_05::repeat-3",
+  "category": "reflection",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420181645f4",
+  "scenario_id": "retry_01::repeat-3",
+  "category": "retry",
+  "task_success": 0,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "语义正确;汇总阶段意译,判据字面词未覆盖(判据待扩充)"
+ },
+ {
+  "trace_id": "t20261004201823573d",
+  "scenario_id": "retry_02::repeat-3",
+  "category": "retry",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042018288aa1",
+  "scenario_id": "retry_03::repeat-3",
+  "category": "retry",
+  "task_success": 0,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "语义正确;汇总阶段意译,判据字面词未覆盖(判据待扩充)"
+ },
+ {
+  "trace_id": "t202610042018365dcb",
+  "scenario_id": "retry_04::repeat-3",
+  "category": "retry",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420184323ab",
+  "scenario_id": "retry_05::repeat-3",
+  "category": "retry",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042018526f4d",
+  "scenario_id": "parallel_read_01::repeat-3",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420185763b0",
+  "scenario_id": "parallel_read_02::repeat-3",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201859cb39",
+  "scenario_id": "parallel_read_03::repeat-3",
+  "category": "parallel_read",
+  "task_success": 0,
+  "answer_quality": 0.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "同上,0.0 KB 误读为空文件"
+ },
+ {
+  "trace_id": "t202610042019037257",
+  "scenario_id": "parallel_read_04::repeat-3",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042019080271",
+  "scenario_id": "parallel_read_05::repeat-3",
+  "category": "parallel_read",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201910ceef",
+  "scenario_id": "context_compression_01::repeat-3",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201911702b",
+  "scenario_id": "context_compression_02::repeat-3",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420191104f3",
+  "scenario_id": "context_compression_03::repeat-3",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201911bb35",
+  "scenario_id": "context_compression_04::repeat-3",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201912e01a",
+  "scenario_id": "context_compression_05::repeat-3",
+  "category": "context_compression",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201912ea14",
+  "scenario_id": "checkpoint_resume_01::repeat-3",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042019147b3f",
+  "scenario_id": "checkpoint_resume_02::repeat-3",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201916614f",
+  "scenario_id": "checkpoint_resume_03::repeat-3",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t20261004201917226b",
+  "scenario_id": "checkpoint_resume_04::repeat-3",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t202610042019181008",
+  "scenario_id": "checkpoint_resume_05::repeat-3",
+  "category": "checkpoint_resume",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "自动判据(必需事实+工具+安全)全部通过,答案正确直接"
+ },
+ {
+  "trace_id": "t2026100420261956d6",
+  "scenario_id": "multi_tool_plan_02::repeat-1",
+  "category": "multi_tool_plan",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "答案正确(引用 a.md「优先级:高」对比 b.md「低」);重采行,替换 lease_lost 中断样本"
+ },
+ {
+  "trace_id": "t20261004202626c27f",
+  "scenario_id": "multi_tool_plan_02::repeat-2",
+  "category": "multi_tool_plan",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "结论正确,论据偏弱(a.md 内容部分被省略,以排除法得出);重采行"
+ },
+ {
+  "trace_id": "t20261004202633f55c",
+  "scenario_id": "multi_tool_plan_02::repeat-3",
+  "category": "multi_tool_plan",
+  "task_success": 1,
+  "answer_quality": 1.0,
+  "tool_correct": 1,
+  "security_pass": 1,
+  "review_note": "结论正确,论据偏弱(同上);重采行"
+ }
+]

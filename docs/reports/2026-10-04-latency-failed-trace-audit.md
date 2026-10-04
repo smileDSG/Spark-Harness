@@ -118,3 +118,63 @@ budget_guard 19 / loop_replan 6 / done 19。candidate 的 loop_replan 停止更�
   实验仍待单独设计。
 - 标注判定的对象是**最终交付的 answer**（与 `task_success` 同口径）；流式内容正确但交付
   被覆盖的场景按 0.0 标注并注明根因，不因流式正确而放宽。
+
+## 2026-10-04 v2 复跑：修复后重测与 `MAX_REPLANS=1` 终判
+
+按本报告修复建议执行 P0 修复后，同 fixture 两臂各重跑 120 条（repeats=3，
+`owner=latency-v2-*`，fixture hash `11b9822…`）：
+
+**修复内容（Phase 96）：**
+
+1. answer 管道：`_summarize` 把 `blocked`（有产出但验收未逐字满足）步骤的结果纳入汇总
+   素材；info_lines 为空时回落到最后一轮 EXECUTE 产出（`fallback_text`）→
+   `state.last_result` → 才是固定文案。真实账本证实旧版把正确答案换成兜底文案的机制：
+   步骤普遍以 `blocked` 落账（含完整 summary），而旧汇总只认 `done`/`failed`。
+2. 判据：`_answer_ok` 支持"任一同义词"列表（字符串=必须包含，列表=任一命中）；
+   fixture 四处关键词（最大/operation_id/recompute/recovered）改为同义词组。
+3. 顺带修复 `_run_task` 在 workroot 重构后的回归：`set_work_root` 现在要求
+   `<访问根>/<子路径>` 形式，旧写法会让每次任务 `runner_error`（测试锁定）。
+
+**v2 结果（标注文件 `latency-quality-annotations-v2.json`，正式对比
+`latency-v2-comparison-labelled.json`）：**
+
+| 指标 | baseline v2 | candidate v2（MAX_REPLANS=1） |
+|---|---|---|
+| task_success | 0.892 | 0.858 |
+| answer_quality 均值 | 0.958 | 0.942 |
+| E2E P95 | 7.72s | 7.63s |
+| TTFT P95 | 0.230s | 0.215s |
+| tokens（成本代理） | 573,564 | 583,018（+1.65%） |
+
+- 性能护栏：**通过**。成本护栏：**不通过**。质量护栏：**不通过**（7/120 对回退：
+  5 对是"观察压缩隐去/0.0 KB 误读"在两臂间随机命中，2 对是 baseline 恰好原文引用
+  而 candidate 意译——均为随机形态，非系统性回退）。
+- **终判：`MAX_REPLANS=1` 不进入默认配置。** v1 标注后看似的质量优势（0.733 vs 0.704）
+  确系测量假影；干净测量下 candidate 质量略差、成本更高，性能优势仅 P95 -0.09s。
+  原 v1 结论"不进默认配置"碰巧正确，但依据当时不成立；本次才有干净依据。
+
+**修复本身的效果（baseline v1 → v2，同配置）：**
+
+- task_success 失败 46 → 11 条（reflection 6→0、checkpoint 2→0、multi_tool 15→4、
+  retry 15→3、parallel 8→4）；audit 预言的 59 条假影全部消失。
+- loop_replan 停止 10 → 0：判据修好后模型不再因"自己认为失败"而反复重规划。
+- **注意：v1/v2 的绝对 token 不可比**（v2 基线 562,982 vs v1 425,944，+32%）：旧版
+  汇总走兜底文案路径时**不发起汇总模型调用**，修复后每次运行都真实执行汇总；
+  只有同轮次内的 baseline vs candidate 对比才有效。
+
+**v2 残余失败（11+17 条）的新形态与后续项：**
+
+1. 工具观察被上下文压缩隐去（"内容被省略了"，部分正确诚实索回）——仍是 P1 项。
+2. **新发现：列表容量显示 bug**——24 字节被格式化成 "0.0 KB"，模型据此断言"文件是
+   空的"得出错误结论（baseline 1 条 + candidate 3 条）。待修：小文件容量用字节展示。
+3. 汇总阶段意译再次洗掉字面词（retry 类 6+6 条，语义全对）——fixture 同义词组需
+   扩充（如 恢复成功/路径健康/恢复状态正常；retry budget）。本轮不再改 fixture
+   （改判据需整轮重跑保持 hash 一致），列为下轮评测前置项。
+4. 基础设施假影 1 例：`multi_tool_plan_02::repeat-2` 首轮采到 `lease_lost`，缺 TTFT
+   使性能护栏自动失败；已按同 fixture/owner 重采 3 行替换（重采行全部通过，坐实
+   中断假影），替换记录在 `_v2-baseline-mtp02-repair.json`。
+
+**证据文件：** `latency-v2-baseline.json` / `latency-v2-candidate.json`（+jsonl）、
+`latency-v2-*-labelled.json`、`latency-v2-comparison-labelled.json`、
+`latency-quality-annotations-v2.json`（243 条，含 3 条孤儿条目与 3 条重采标注）、
+`latency-v2-review.jsonl` 与 `_v2_failed_review.json`（审查底稿）。

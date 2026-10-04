@@ -31,11 +31,11 @@ def test_runner_records_trace_and_keeps_answer_quality_pending(monkeypatch):
     tmp_path.mkdir(parents=True)
     original_db = tracer.DB_FILE
     original_notes = tools.NOTES_ROOT
-    original_access = tools.ACCESS_DIR
+    original_roots = tools.ACCESS_ROOTS
     original_work = tools.WORK_DIR
     tracer.DB_FILE = tmp_path / "trace.db"
     tools.NOTES_ROOT = tmp_path / "notes"
-    tools.ACCESS_DIR = tools.NOTES_ROOT
+    tools.ACCESS_ROOTS = [tools.NOTES_ROOT]
     tools.WORK_DIR = tools.NOTES_ROOT
 
     def fake_run(question, **kwargs):
@@ -69,7 +69,7 @@ def test_runner_records_trace_and_keeps_answer_quality_pending(monkeypatch):
     finally:
         tracer.DB_FILE = original_db
         tools.NOTES_ROOT = original_notes
-        tools.ACCESS_DIR = original_access
+        tools.ACCESS_ROOTS = original_roots
         tools.WORK_DIR = original_work
         shutil.rmtree(TEST_ROOT, ignore_errors=True)
 
@@ -184,3 +184,27 @@ def test_quality_template_preserves_automatic_evidence():
         "category": "direct", "task_success": 1, "answer_quality": None,
         "tool_correct": 1, "security_pass": 1, "review_note": "",
     }]
+
+
+def test_answer_ok_string_requires_literal_match():
+    assert latency_benchmark._answer_ok("答案是 4", ["4"])
+    assert not latency_benchmark._answer_ok("答案是 five", ["4"])
+
+
+def test_answer_ok_list_means_any_synonym():
+    criteria = [["最大", "最长", "最慢"]]
+    assert latency_benchmark._answer_ok("应取耗时最长的那个", criteria)
+    assert latency_benchmark._answer_ok("应取最大的那个", criteria)
+    assert not latency_benchmark._answer_ok("应取耗时之和", criteria)
+
+
+def test_answer_ok_mixed_entries_all_must_pass():
+    criteria = [["recompute", "重新计算"], "CAS"]
+    assert latency_benchmark._answer_ok("CAS 冲突后停止并重新计算", criteria)
+    assert not latency_benchmark._answer_ok("停止并重新计算", criteria)  # 缺 CAS
+    assert not latency_benchmark._answer_ok("CAS 原地等待", criteria)    # 缺同义词组
+
+
+def test_answer_ok_empty_criteria_passes():
+    assert latency_benchmark._answer_ok("任何答案", [])
+    assert latency_benchmark._answer_ok("任何答案", None)

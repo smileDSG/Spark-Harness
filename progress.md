@@ -866,3 +866,12 @@
 - **结果：** answer_quality 均值 0.704→0.733、task_success 0.617→0.633；性能护栏通过、成本护栏不通过（+4.9% token）；质量护栏仅 2/120 对回退且均为测量假影。原质量结论被假象支配，`MAX_REPLANS=1` 去留需修管道+判据后重跑再判。
 - **报告：** `docs/reports/2026-10-04-latency-failed-trace-audit.md`（含修复优先级：P0 answer 管道、P0 判据同义词、P1 观察压缩、重跑验收）。
 - **边界：** AI 预标注未经人工抽检；queue_wait 样本为 0，并发队列实验仍待设计；`retry_ok` 复算口径与 runner tool_trace 存在近似偏差（未发现矛盾案例）。
+
+## 2026-10-04 Phase 96：answer 管道与判据修复 + v2 复跑终判
+
+- **问题：** 审计给出的 P0 项——budget 停止/`_summarize` 空步骤结果时已流出的正确答案被固定文案覆盖（43 条假影）；判据要求英文字面词造成 16 条假阴性；`_run_task` 在 workroot 重构后根本跑不通（相对路径被判"未知的根"）。
+- **修复：** `_summarize` 纳入 blocked 步骤结果，空 info_lines 时回落 fallback_text → `state.last_result`；`_answer_ok` 支持同义词组并更新 fixture 四处关键词；`_run_task` 改用 `tools.access_rel(task_dir)`。新增 `test_summarize_recovery.py`（6 项）与 `_answer_ok` 测试（4 项）。
+- **复跑：** 两臂各 120 条（同 fixture、repeats=3）；重采 1 个被 lease_lost 中断污染的样本（3 行，全部通过）；answer_quality 标注 243 条逐条 review_note。
+- **结果：** 性能护栏通过（E2E P95 7.72→7.63s）；成本护栏不通过（+1.65%）；质量护栏 7/120 对随机回退；**`MAX_REPLANS=1` 不进默认配置**。baseline 失败 46→11 条，loop_replan 10→0；v1/v2 绝对 token 不可比（修复后汇总调用真实发生）。
+- **验证：** `test_latency_benchmark` + `test_summarize_recovery` + `test_eval_latency_trace` + `test_loop_stability_behavior` + `test_agent` 共 34 项；loop/session/tools/runtime/checkpoint/summary 等回归 91 项，均通过。
+- **边界：** 标注仍为 AI 预标注待人工抽检；残余项（观察压缩、0.0 KB 显示、判据同义词扩充、并发队列实验）见审计报告 v2 节。

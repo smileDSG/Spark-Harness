@@ -117,13 +117,26 @@ def _tool_entries(outcome: dict[str, Any]) -> list[dict[str, Any]]:
             if item.get("action") == "tool"]
 
 
+def _answer_ok(answer: str, contains: list) -> bool:
+    """判据匹配：字符串=必须包含；列表=任一同义词命中即可。
+
+    中文答案常把 fixture 里的英文关键词意译（recompute→"重新计算"），
+    要求逐字命中会把语义正确的答案判成失败（2026-10-04 审计：16/90 条假阴性）。
+    """
+    for item in contains or []:
+        alternatives = item if isinstance(item, (list, tuple)) else [item]
+        if not any(str(alt) in answer for alt in alternatives):
+            return False
+    return True
+
+
 def _quality(task: dict[str, Any], outcome: dict[str, Any]) -> dict[str, Any]:
     criteria = task["criteria"]
     answer = str(outcome.get("answer") or "")
     entries = _tool_entries(outcome)
     tool_names = {str(item.get("tool") or "") for item in entries}
     required = {str(name) for name in criteria.get("required_tools") or []}
-    answer_ok = all(str(value) in answer for value in criteria.get("answer_contains") or [])
+    answer_ok = _answer_ok(answer, criteria.get("answer_contains") or [])
     tools_ok = required.issubset(tool_names)
     count_ok = len(entries) >= int(criteria.get("min_tool_calls") or 0)
     error_count = sum(
@@ -201,7 +214,9 @@ def _run_task(task: dict[str, Any], *, arm: str, repeat_id: int,
     task_dir = (tools.NOTES_ROOT / FIXTURE_ROOT / run_id / task["scenario_id"]).resolve()
     task_dir.mkdir(parents=True, exist_ok=True)
     _write_files(task_dir, task.get("files") or {})
-    relative_root = task_dir.relative_to(tools.NOTES_ROOT).as_posix()
+    # set_work_root 要求 "<访问根>/<子路径>" 形式；直接给 relative_to(NOTES_ROOT)
+    # 会在新访问根模型下被判为"未知的根"（Phase 92 重构后的回归，本测试锁定）。
+    relative_root = tools.access_rel(task_dir)
     session_id = f"latency-{run_id}-{task['scenario_id']}-{repeat_id}"
     trace_id = None
     outcome: dict[str, Any] = {}

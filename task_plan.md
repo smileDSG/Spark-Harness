@@ -433,3 +433,13 @@
 - [complete] 标注后对比：answer_quality 均值 0.704→0.733、task_success 0.617→0.633、性能护栏通过（E2E P95 11.21s→9.62s）、成本护栏不通过（+4.9% token）、质量护栏仅 2/120 对回退且均为测量假影；原"candidate 不进默认配置"的质量结论被测量假象支配，需修管道+判据后重跑再判。
 - [complete] 审查底稿入库：`latency-annotation-review.jsonl`（240 条）与 `_failed_trace_attribution.json`（90 条归因）。
 - [partial] 标注未经人工抽检；并发队列实验未设计（queue_wait 样本为 0）；P0 修复项（answer 管道、判据同义词、观察压缩）待切片执行。
+
+### Phase 96：answer 管道与判据修复 + v2 复跑终判（2026-10-04）
+
+- [complete] P0 answer 管道：`_summarize` 纳入 `blocked`（有产出但验收未逐字满足）步骤结果；info_lines 为空时按 fallback_text（最后一轮 EXECUTE 产出）→ `state.last_result` → 固定文案回落。真实账本证实根因：步骤普遍以 blocked 落账（含完整 summary），旧汇总只认 done/failed，正确答案被兜底文案覆盖。定向测试 `test_summarize_recovery.py` 6 项。
+- [complete] P0 判据：`latency_benchmark._answer_ok` 支持"任一同义词"列表（字符串=必须包含，列表=任一命中，向后兼容）；fixture 四处关键词（最大/operation_id/recompute/recovered）改同义词组，4 项新测试。
+- [complete] 顺带修复 `_run_task` workroot 回归：`set_work_root` 新契约要求 `<访问根>/<子路径>`，旧写法（relative_to(NOTES_ROOT)）会让每个任务 runner_error；测试补 `ACCESS_ROOTS` 打桩并删除过期 `ACCESS_DIR` 引用。
+- [complete] v2 复跑：同 fixture 两臂各 120 条（repeats=3，owner=latency-v2-*），answer_quality 标注 243 条（含 3 条重采行）；`lease_lost` 缺 TTFT 污染性能护栏的 1 个样本按同 fixture/owner 重采替换并记录底稿。
+- [complete] v2 终判：性能护栏通过（E2E P95 7.72→7.63s、TTFT P95 0.230→0.215s）；成本护栏不通过（+1.65% token）；质量护栏 7/120 对随机回退；**`MAX_REPLANS=1` 不进默认配置**——v1 的"质量优势"（0.733 vs 0.704）确认为测量假影，干净测量下质量略差（0.942 vs 0.958）且更贵，性能优势仅 P95 -0.09s。
+- [complete] 修复效果：baseline 失败 46→11 条（假影 59 条全部消失），loop_replan 停止 10→0；注意 v1/v2 绝对 token 不可比（旧版汇总兜底路径不发起汇总模型调用，修复后真实执行）。
+- [partial] 残余项：观察压缩隐去内容（P1）、列表容量 24 字节显示成 0.0 KB 导致模型误判空文件（待修显示）、汇总意译再次漏字面词（fixture 同义词组需扩充，改判据需整轮重跑）、并发队列实验未设计。

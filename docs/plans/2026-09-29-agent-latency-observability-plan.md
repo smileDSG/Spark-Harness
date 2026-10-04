@@ -320,3 +320,16 @@ Slice D 隐私/保留         │
 - 修订后的收尾条件：修复 answer 管道与判据匹配后重跑 benchmark（两 arm 各 ≥3 repeats +
   重新标注），连同成本回退一起评估 `MAX_REPLANS=1`；并发队列实验仍待单独设计；
   Slice F OpenTelemetry 继续冻结。
+
+### 2026-10-04 P0 修复与 v2 复跑（终判）
+
+- P0 修复落地：`_summarize` 纳入 `blocked` 步骤结果并按 fallback_text → last_result →
+  固定文案回落；`_answer_ok` 支持同义词组；fixture 四处关键词改同义词；顺带修复
+  `_run_task` 的 workroot 回归。修复后 baseline 失败 46→11 条，audit 预言的 59 条
+  假影全部消失，loop_replan 停止 10→0。
+- v2 复跑（同 fixture 两臂各 120 条，标注 243 条）：性能护栏通过（E2E P95 7.72→7.63s），
+  成本护栏不通过（+1.65% token），质量护栏 7/120 对随机回退。
+- **终判：`MAX_REPLANS=1` 不进入默认配置**——干净测量下质量略差（0.942 vs 0.958）、
+  成本更高，性能优势仅 P95 -0.09s。v1 的"质量优势"确认为测量假影。
+- 注意：v1/v2 绝对 token 不可比（修复后汇总模型调用真实发生）；并发队列实验仍待设计；
+  残余项（观察压缩、列表 0.0 KB 显示、汇总意译判据扩充）见审计报告 v2 节。
