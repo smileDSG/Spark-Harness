@@ -883,3 +883,11 @@
 - **并发排队实验：** 真实 HTTP 栈（FastAPI + llama.cpp）6 路快问 + 8 路重任务；queue_wait 观测链路（HTTP→supervisor→outcome→traces）9/9 落库；429 排队超时文案与模型失败可区分；Phase B 队尾等待 59.77s，30 秒窗口只放行前 3 个重任务（容量事实，非缺陷）。报告与原始数据入库。
 - **验证：** test_tools_listing 3 + test_expert_store 8 + test_connector_manager 12，共 23 项通过；实验 verdict PASS。
 - **边界：** 单 worker 配置；单次采样非 P99 校准；实验账号/邀请码留存 auth 库。
+
+## 2026-10-04 Phase 98：真实模型摘要器接线与评测
+
+- **问题：** Phase 89-91 建好了摘要质量门/评测集/生成器边界，但从未绑定真实模型；v2 复跑又发现"汇总意译洗掉字面词"，需要量化模型摘要的事实保留能力。
+- **实现：** `pending_messages()` 与 `build()` 同口径；`ModelSummaryGenerator` 模型只重写 text、簿记留给确定性路径、失败自动回退；`SUMMARY_MODEL_ON`（默认 false）接线 agent_loop，token 记入预算。
+- **评测：** 两臂对照（确定性 vs Spark-X2.5-4B，6 场景两波）：模型摘要 0 噪声、token -57%、字面事实 13/16 vs 15/16；丢的全部是字面形式变体而非信息；质量门对缺事实摘要正确拒绝回退。
+- **验证：** `test_summary_generator` 扩展至 12 项通过；summary/context/loop/session 回归 33 项通过。
+- **边界：** 小样本单次采样（not_claimed）；不做语义评分；声明 required_facts 应用稳定词元，同义词组语义待加。

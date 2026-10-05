@@ -450,3 +450,12 @@
 - [complete] 扩展层 store 单测补账（Phase 92 的 partial）：`test_expert_store.py`（解析/校验/坏定义跳过/未知技能/默认回落，8 项）+ `test_connector_manager.py`（显式启用/前缀登记/缺省元数据/调用归一/坏包隔离/冲突拒绝/免加载查询，12 项）。
 - [complete] 并发排队实验：新增 `eval_queue_concurrency.py` 打真实 HTTP 栈；queue_wait 全采样落库（9/9 条 trace 非空，最高 59.77s），429 排队超时与模型失败明确可区分（5/8 重任务被 30 秒窗口拒绝）；报告 `docs/reports/2026-10-04-queue-concurrency-experiment.md`。延迟方案 Slice A 验收全部成立。
 - [partial] 多 worker/公平调度下的 queue_wait 分布未覆盖；实验为单次采样不构成 P99 校准；实验专用邀请码 QUEUE-EXP-2026 与账号 queue_exp 留在 auth 库中供复用。
+
+### Phase 98：真实模型摘要器接线与评测（2026-10-04）
+
+- [complete] `context_summary.RollingSummaryBuilder.pending_messages()`：与 `build()` 同口径返回本轮需要覆盖的消息（增量游标语义一致），保证模型看到的与确定性路径覆盖的是同一批消息。
+- [complete] `summary_generator.ModelSummaryGenerator`：确定性 builder 负责簿记（要不要摘/覆盖到哪/版本游标），模型只重写 `text`；异常或空返回回退确定性结果；`on_usage` 上报 token 用量；超长输出裁剪保证质量门可过。Prompt 明确要求"数字、文件名、路径、日期逐字保留，不要改写"。
+- [complete] `agent_loop` 按 `config.SUMMARY_MODEL_ON`（默认 **false**）注入生成器，builder 参数与确定性路径同口径；模型调用 token 记入预算账本（`stage="summary_model"`）。`.env` 增加开关与说明。
+- [complete] 定向测试 8 项：短历史零调用、只重写 text 簿记不变、用量上报、模型异常/空返回回退、超长裁剪、增量游标单调、pending_messages 与 build 同口径；回归 summary/context/loop/session 等 33 项通过。
+- [complete] 真实模型评测（`eval_summary_model.py`，6 场景两波，两臂对照）：模型摘要 0 噪声（确定性 1 次）、token -57%（29.7 vs 69.3）、第一波字面事实保留 13/16 vs 15/16；模型丢的 3 处全是字面形式变体（"评审 2026-09-30"→"评审时间为2026-09-30"等），信息未丢；质量门对缺事实摘要以 `required_fact_missing` 正确拒绝并回退——开着开关最坏情况等于回退路径。报告 `docs/reports/2026-10-04-summary-model-evaluation.md`。
+- [partial] 字面形式漂移是后续 Prompt 迭代点；质量门 required_facts 声明规范需补"用稳定词元"指引，中期加同义词组语义（与 benchmark `_answer_ok` 同款）；语义/可读性评分与人工抽检未做。

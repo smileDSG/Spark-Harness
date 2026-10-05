@@ -177,6 +177,37 @@ class RollingSummaryBuilder:
             fallback=False,
         )
 
+    def pending_messages(
+        self,
+        history: Sequence[Mapping[str, Any]] | None,
+        *,
+        previous: RollingSummary | Mapping[str, Any] | None = None,
+    ) -> list[dict[str, Any]]:
+        """返回本轮摘要需要覆盖的消息（与 build() 的口径完全一致）。
+
+        有上次摘要游标时只返回游标之后新淘汰的消息（增量）；没有稳定游标
+        或没有旧摘要时返回全部被淘汰的旧消息。不需要摘要（未超过
+        recent_messages）时返回空列表。供模型摘要器选择 Prompt 输入，
+        保证"模型看到的"和"确定性路径覆盖的"是同一批消息。
+        """
+        clean = _clean_history(history)
+        if len(clean) <= self.recent_messages:
+            return []
+        older = clean[:-self.recent_messages]
+        previous_data = (
+            previous.to_dict() if isinstance(previous, RollingSummary)
+            else dict(previous or {})
+        )
+        previous_text = str(previous_data.get("text") or "").strip()
+        previous_cursor = int(previous_data.get("covered_message_id") or 0)
+        has_ids = any("message_id" in message for message in older)
+        if previous_text and previous_cursor and has_ids:
+            return [
+                message for message in older
+                if int(message.get("message_id") or 0) > previous_cursor
+            ]
+        return older
+
     def fallback(
         self,
         history: Sequence[Mapping[str, Any]] | None,

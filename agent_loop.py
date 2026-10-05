@@ -62,7 +62,11 @@ from context_policy import ContextPolicy
 from context_summary import RollingSummaryBuilder
 from prompt_context import PromptContextBuilder, estimate_tokens, tokenizer_info
 from summary_quality import choose_summary, evaluate_summary
-from summary_generator import DeterministicSummaryGenerator, SummaryGenerator
+from summary_generator import (
+    DeterministicSummaryGenerator,
+    ModelSummaryGenerator,
+    SummaryGenerator,
+)
 from run_events import EventSink
 from run_state import RunStateController
 from runtime_context import build_run_context
@@ -2521,6 +2525,16 @@ def _run_impl(
         goal=goal, mode=mode_decision.mode
     )
     state.goal = goal
+    if config.SUMMARY_MODEL_ON and state.summary_generator is None:
+        # Phase 98：真实模型只重写摘要正文；版本/游标/质量门/回退照旧。
+        # builder 参数与 _build_prompt_messages 里的确定性路径保持同一口径。
+        state.summary_generator = ModelSummaryGenerator(
+            RollingSummaryBuilder(
+                recent_messages=max(2, config.HISTORY_REPLAY_ROUNDS * 2),
+                trigger_tokens=max(1, _context_policy().input_budget // 4),
+            ),
+            on_usage=lambda tokens: budget.spend(int(tokens or 0), stage="summary_model"),
+        )
     history_summary_base_version = int(
         (history_summary or {}).get("version") or 0
     ) if isinstance(history_summary, dict) else 0

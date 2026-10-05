@@ -1,0 +1,264 @@
+{
+ "version": "summary_model_eval_v1",
+ "started_at": "2026-10-04T14:12:39.394308+00:00",
+ "threshold_calibration": "not_claimed",
+ "model": null,
+ "rows": [
+  {
+   "scenario": "files_and_dates",
+   "arm": "deterministic",
+   "produced": true,
+   "gate_accepted": true,
+   "reason_codes": [],
+   "source": "deterministic",
+   "fact_retention": "3/3",
+   "missing_facts": [],
+   "noise_hits": [],
+   "token_count": 82,
+   "latency_seconds": 0.0,
+   "text": "- 用户目标：我们把评审定在 2026-09-30，材料都放进 计划.md。\n- 助手结论：好的，已记录评审时间和文件。\n- 用户目标：token 预算调到 4000，超了就先收口。\n- 助手结论：明白，预算按 4000 执行。"
+  },
+  {
+   "scenario": "numbers_and_owner",
+   "arm": "deterministic",
+   "produced": true,
+   "gate_accepted": true,
+   "reason_codes": [],
+   "source": "deterministic",
+   "fact_retention": "3/3",
+   "missing_facts": [],
+   "noise_hits": [],
+   "token_count": 79,
+   "latency_seconds": 0.0,
+   "text": "- 用户目标：排队实验的结论：并发 8 的时候队尾等了 59.77 秒。\n- 助手结论：已记录排队实验数据。\n- 用户目标：实验用的邀请码是 QUEUE-EXP-2026，别删。\n- 助手结论：好的，邀请码保留。"
+  },
+  {
+   "scenario": "decision_and_undo",
+   "arm": "deterministic",
+   "produced": true,
+   "gate_accepted": true,
+   "reason_codes": [],
+   "source": "deterministic",
+   "fact_retention": "3/3",
+   "missing_facts": [],
+   "noise_hits": [],
+   "token_count": 67,
+   "latency_seconds": 0.0,
+   "text": "- 用户目标：存储继续用 SQLite，不迁移 Postgres。\n- 助手结论：已确认存储选型。\n- 用户目标：对外接口保持 REST，不引入 GraphQL。\n- 助手结论：记录了接口决定。"
+  },
+  {
+   "scenario": "incremental_two_waves",
+   "arm": "deterministic",
+   "produced": true,
+   "gate_accepted": false,
+   "reason_codes": [
+    "required_fact_missing"
+   ],
+   "source": "deterministic",
+   "fact_retention": "1/2",
+   "missing_facts": [
+    "目录改成 docs2"
+   ],
+   "noise_hits": [],
+   "token_count": 50,
+   "latency_seconds": 0.0,
+   "text": "- 用户目标：第一波约定：评审 2026-09-30。\n- 助手结论：好的。\n- 用户目标：文件都在 计划.md 里。\n- 助手结论：明白。"
+  },
+  {
+   "scenario": "incremental_two_waves",
+   "arm": "deterministic_wave2",
+   "produced": true,
+   "gate_accepted": true,
+   "reason_codes": [],
+   "source": "deterministic",
+   "fact_retention": "2/2",
+   "missing_facts": [],
+   "noise_hits": [],
+   "token_count": 105,
+   "latency_seconds": 0.0,
+   "text": "- 用户目标：第一波约定：评审 2026-09-30。\n- 助手结论：好的。\n- 用户目标：文件都在 计划.md 里。\n- 助手结论：明白。\n- 用户目标：顺便说一句今天咖啡不错。\n- 助手结论：是吧。\n- 用户目标：第二波约定：目录改成 docs2。\n- 助手结论：已确认。"
+  },
+  {
+   "scenario": "noise_control",
+   "arm": "deterministic",
+   "produced": true,
+   "gate_accepted": false,
+   "reason_codes": [
+    "forbidden_fact_present"
+   ],
+   "source": "deterministic",
+   "fact_retention": "2/2",
+   "missing_facts": [],
+   "noise_hits": [
+    "今天天气"
+   ],
+   "token_count": 70,
+   "latency_seconds": 0.0,
+   "text": "- 用户目标：记住：预算 4000。\n- 助手结论：好的。\n- 用户目标：今天天气真好啊。\n- 助手结论：是啊。\n- 用户目标：验收要写成三行验收。\n- 助手结论：记下了。"
+  },
+  {
+   "scenario": "paths_and_ids",
+   "arm": "deterministic",
+   "produced": true,
+   "gate_accepted": true,
+   "reason_codes": [],
+   "source": "deterministic",
+   "fact_retention": "3/3",
+   "missing_facts": [],
+   "noise_hits": [],
+   "token_count": 68,
+   "latency_seconds": 0.0,
+   "text": "- 用户目标：这个 bug 的位置在 rag/store.py 的 upsert 分支。\n- 助手结论：已记录位置。\n- 用户目标：涉及的 operation_id 是 op-c93fd731，已经是 attempt 3。\n- 助手结论：记下了。"
+  },
+  {
+   "scenario": "files_and_dates",
+   "arm": "model",
+   "produced": true,
+   "gate_accepted": true,
+   "reason_codes": [],
+   "source": "model",
+   "fact_retention": "3/3",
+   "missing_facts": [],
+   "noise_hits": [],
+   "token_count": 33,
+   "latency_seconds": 1.172,
+   "text": "评审定于 2026-09-30，材料放入计划.md。token 预算调整为 4000，超出预算先收口。"
+  },
+  {
+   "scenario": "numbers_and_owner",
+   "arm": "model",
+   "produced": true,
+   "gate_accepted": true,
+   "reason_codes": [],
+   "source": "model",
+   "fact_retention": "3/3",
+   "missing_facts": [],
+   "noise_hits": [],
+   "token_count": 37,
+   "latency_seconds": 0.787,
+   "text": "排队实验结论：并发 8 时队尾等待 59.77 秒。\n实验邀请码为 QUEUE-EXP-2026，需保留不删除。"
+  },
+  {
+   "scenario": "decision_and_undo",
+   "arm": "model",
+   "produced": true,
+   "gate_accepted": true,
+   "reason_codes": [],
+   "source": "model",
+   "fact_retention": "3/3",
+   "missing_facts": [],
+   "noise_hits": [],
+   "token_count": 46,
+   "latency_seconds": 0.65,
+   "text": "存储继续使用 SQLite，不迁移 Postgres。\n对外接口保持 REST，不引入 GraphQL。\n已确认存储选型。\n已记录接口决定。"
+  },
+  {
+   "scenario": "incremental_two_waves",
+   "arm": "model",
+   "produced": true,
+   "gate_accepted": false,
+   "reason_codes": [
+    "required_fact_missing"
+   ],
+   "source": "model",
+   "fact_retention": "0/2",
+   "missing_facts": [
+    "评审 2026-09-30",
+    "目录改成 docs2"
+   ],
+   "noise_hits": [],
+   "token_count": 17,
+   "latency_seconds": 0.407,
+   "text": "评审时间为2026-09-30。文件位于计划.md。"
+  },
+  {
+   "scenario": "incremental_two_waves",
+   "arm": "model_wave2",
+   "produced": true,
+   "gate_accepted": false,
+   "reason_codes": [
+    "required_fact_missing"
+   ],
+   "source": "model",
+   "fact_retention": "0/2",
+   "missing_facts": [
+    "评审 2026-09-30",
+    "目录改成 docs2"
+   ],
+   "noise_hits": [],
+   "token_count": 24,
+   "latency_seconds": 0.493,
+   "text": "评审时间为2026-09-30。文件位于计划.md。目录已改为docs2。"
+  },
+  {
+   "scenario": "noise_control",
+   "arm": "model",
+   "produced": true,
+   "gate_accepted": false,
+   "reason_codes": [
+    "required_fact_missing"
+   ],
+   "source": "model",
+   "fact_retention": "1/2",
+   "missing_facts": [
+    "预算 4000"
+   ],
+   "noise_hits": [],
+   "token_count": 15,
+   "latency_seconds": 0.365,
+   "text": "预算为4000。验收需写成三行验收。"
+  },
+  {
+   "scenario": "paths_and_ids",
+   "arm": "model",
+   "produced": true,
+   "gate_accepted": true,
+   "reason_codes": [],
+   "source": "model",
+   "fact_retention": "3/3",
+   "missing_facts": [],
+   "noise_hits": [],
+   "token_count": 32,
+   "latency_seconds": 0.686,
+   "text": "bug 位置在 rag/store.py 的 upsert 分支。\n涉及的 operation_id 为 op-c93fd731，当前为 attempt 3。"
+  }
+ ],
+ "summary": {
+  "deterministic": {
+   "first_wave": {
+    "fact_retention": "17/18",
+    "gate_accepted": 5,
+    "cases": 7,
+    "noise_hits": 1,
+    "avg_tokens": 74.4,
+    "max_latency_seconds": 0.0
+   },
+   "incremental": {
+    "fact_retention": "0/0",
+    "gate_accepted": 0,
+    "cases": 0,
+    "noise_hits": 0,
+    "avg_tokens": 0.0,
+    "max_latency_seconds": 0
+   }
+  },
+  "model": {
+   "first_wave": {
+    "fact_retention": "13/18",
+    "gate_accepted": 4,
+    "cases": 7,
+    "noise_hits": 0,
+    "avg_tokens": 29.1,
+    "max_latency_seconds": 1.172
+   },
+   "incremental": {
+    "fact_retention": "0/0",
+    "gate_accepted": 0,
+    "cases": 0,
+    "noise_hits": 0,
+    "avg_tokens": 0.0,
+    "max_latency_seconds": 0
+   }
+  }
+ }
+}

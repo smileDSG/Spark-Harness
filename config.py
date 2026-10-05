@@ -93,6 +93,9 @@ HISTORY_TURNS = int(_get("HISTORY_TURNS", "6"))
 # 模型上下文里回放最近几轮对话（组件③用）：原文保留，更早的丢
 HISTORY_REPLAY_ROUNDS = int(_get("HISTORY_REPLAY_ROUNDS", "3"))
 HISTORY_REPLAY_CHARS = int(_get("HISTORY_REPLAY_CHARS", "1600"))
+# 用真实模型改写滚动摘要的正文（Phase 98）：关=确定性摘要（默认，行为与旧版一致）。
+# 开=模型只重写摘要正文，版本/游标簿记与质量门照旧；模型失败自动回退确定性摘要。
+SUMMARY_MODEL_ON = _get("SUMMARY_MODEL_ON", "false").strip().lower() == "true"
 
 # 组件⑤ 兜底与限流用：单次请求总时长 / token 预算 / 排队等待上限
 MAX_SECONDS = int(_get("MAX_SECONDS", "90"))
