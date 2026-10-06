@@ -43,6 +43,9 @@ def check(name, ok, extra=""):
         line += f"   → {extra}"
     REPORT.append(line)
     print(line)
+    if not ok and "pytest" in sys.modules:  # pytest 不看汇总返回值,失败必须抛出
+        raise AssertionError("检查失败: " + str(name))
+
 
 
 def call(method, path, body=None, token=None, timeout=180):
@@ -194,8 +197,15 @@ def test_injection_without_model():
           sum(1 for m in direct_msgs if m.get("content") == "第二轮问题") == 1)
 
 
-def test_http_smoke(token):
-    """HTTP 冒烟：真实两轮对话走通。模型记不记得住只观察、不硬断言。"""
+def test_http_smoke(token=""):
+    """HTTP 冒烟：真实两轮对话走通。模型记不记得住只观察、不硬断言。
+
+    token 由 main() 的注册/登录流程提供；pytest 下无法注入，直接跳过
+    （否则收集阶段就报 fixture 解析错误）。
+    """
+    if "pytest" in sys.modules and not token:
+        print("  [跳过] HTTP 冒烟需要独立运行（python test_memory.py），pytest 下无 token")
+        return
     status, first = call("POST", "/agent", {"text": "我叫小明。"}, token=token, timeout=180)
     check("第一轮「我叫小明」→ 200", status == 200, f"HTTP {status}")
     sid = first.get("session_id", "")

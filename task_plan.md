@@ -483,3 +483,13 @@
 - **实现：** 新增 `web/src/markdown.tsx`——零依赖轻量渲染器，只覆盖本助手实际会输出的语法（**粗体** / *斜体* / `行内代码` / ``` 围栏 / # 标题 / - 与 1. 列表），直接产出 React 节点不走 innerHTML（无注入面）；MessageBubble（桌面）与 MobileChat（移动）接入；styles.css 补列表/标题/围栏样式。未闭合的 `**` 在流式期间按字面显示、闭合后变粗，与主流聊天 UI 一致。
 - **验证：** tsc + build 通过；真机浏览器（桌面 1440×900 + 移动 390×844）检查 6 条历史消息：`**` 裸露 0 处、<strong> 4 处、有序列表 1 处，两端一致；截图确认视觉效果。调试中顺带确认了 PWA Service Worker 会缓存旧 bundle（开发时需要注销 SW 或改 URL 才能拿到新构建——已记为部署注意项）。
 - [partial] 不支持表格/图片/嵌套列表（小模型不会输出，有意不做）；sw.js 的更新策略（是否加 skipWaiting/版本化缓存清理）待切片。
+
+### Phase 102：测试断言化推广与真实库清理（2026-10-06）
+
+- **check() 断言化（14 个文件 + 此前 prompt_context 共 15 个）：** 自研测试的 check() 在 pytest 下只打印不抛错，失败被静默吞掉。按三种形态分别处理（等值式在 return 前挂钩、条件式挂进失败分支、计数式在函数尾 `if not ok` 抛出），全部在 pytest 环境真正断言，独立运行（python test_xxx.py）的汇总行为不变。
+- **断言化暴露并修复的真问题：** ①`test_editing` 工具数红线过期——10 月接入 rag_search/run_python 后工具 7→9、说明书成本 2600→3710 字符（8K 窗口的 45.3%），已越过原 3200 红线；红线如实上调到 3770 并注明"再涨必须做按需给工具"；②`test_memory::test_http_smoke` 用非 fixture 参数，pytest 收集即错——改为 pytest 下跳过（独立运行不受影响）；③`test_auth` 的临时库只挂在 main() 里，pytest 直接打在真实 auth.db 上——补模块级 autouse fixture（第一次写成函数内定义，pytest 收集不到，修正为模块级；第二次逐用例隔离又拆散了 test_seed 的共享播种，最终与 main() 同生命周期的 module 级 fixture 通过 8/8）。
+- **真实 auth.db 清理：** pytest 误跑 + 历次测试在真实库累积了 152 个机器生成账号（rs_*/st_*/dbg_*/smoke_*）和小明/小红/phone_test、155 个测试邀请码（STREAM-TEST-*/RESUME-TEST-*/TEST-*/CONC-*/DBG-*/SMOKE-*），已连同 token 一起删除；归属不明的账号（alice/demo/sparkdemo/test/并发用户*/手机验证 等 9 个）未动，留待用户决定。
+- **误诊修正：** Phase 101 台账"PWA Service Worker 缓存旧 bundle"判断错误——细读 sw.js 确认 install 已有 skipWaiting、activate 已删旧缓存、导航网络优先，行为一直正确；当时的真因是 MessageBubble 替换静默未生效（页面加载的本来就是最新构建）。本轮核验：新构建一次 reload 即生效。
+- **配套：** 新增 `start-all.bat`（一键起模型 8081 + API 8000，含残留进程清理）。
+- **验证：** 15 个断言化文件 pytest 全绿（81+19+23+44 项相关回归此前已过）；真实库剩余 9 个账号、6 张邀请码（含引导码与实验码）。
+- [partial] 工具说明书成本越线（45%）是真实信号，"按需给工具"（按技能/专家收窄说明书）列为后续切片候选。

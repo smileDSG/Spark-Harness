@@ -14,6 +14,9 @@ _results = []
 def check(name, cond, detail=""):
     _results.append((PASS if cond else FAIL, name))
     print(f"  [{'通过' if cond else '失败'}] {name}" + (f" —— {detail}" if not cond else ""))
+    if not cond and "pytest" in sys.modules:  # pytest 不看汇总返回值,失败必须抛出
+        raise AssertionError("检查失败: " + str(name))
+
 
 def raises(fn, exc):
     try:

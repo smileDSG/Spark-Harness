@@ -50,6 +50,9 @@ def check(name, ok, extra=""):
         line += f"   → {extra}"
     REPORT.append(line)
     print(line)
+    if not ok and "pytest" in sys.modules:  # pytest 不看汇总返回值,失败必须抛出
+        raise AssertionError("检查失败: " + str(name))
+
 
 
 def skip(name, why):

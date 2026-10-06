@@ -9,6 +9,7 @@
     python test_stream.py
 """
 
+import sys
 import json
 
 import agent_loop
@@ -27,6 +28,9 @@ def check(name, got, want):
         print(f"  [通过] {name}")
     else:
         print(f"  [失败] {name}\n         期望 {want!r}\n         实际 {got!r}")
+        if "pytest" in sys.modules:  # pytest 不看 run_all 的返回值,失败必须抛出才算失败
+            raise AssertionError("检查失败: " + str(name))
+
     return ok
 
 

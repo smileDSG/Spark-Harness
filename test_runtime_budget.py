@@ -14,6 +14,9 @@ def check(name, condition, detail=""):
     ok = bool(condition)
     _results.append(ok)
     print(f"  [{'通过' if ok else '失败'}] {name}{'' if ok else ' —— ' + detail}")
+    if not ok and "pytest" in sys.modules:  # pytest 不看汇总返回值,失败必须抛出
+        raise AssertionError("检查失败: " + str(name))
+
 
 
 def raises(fn, expected):

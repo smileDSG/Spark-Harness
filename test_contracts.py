@@ -51,6 +51,9 @@ def check(name, cond, detail=""):
         print(f"  [通过] {name}")
     else:
         print(f"  [失败] {name} —— {detail if detail else '条件不成立'}")
+        if "pytest" in sys.modules:  # pytest 不看 run_all 的返回值,失败必须抛出才算失败
+            raise AssertionError("检查失败: " + str(name))
+
 
 
 def invalid_constructor(fn: Callable[[], ContractModel]):

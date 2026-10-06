@@ -33,6 +33,9 @@ def check(name, ok, extra=""):
         line += f"   → {extra}"
     REPORT.append(line)
     print(line)
+    if not ok and "pytest" in sys.modules:  # pytest 不看汇总返回值,失败必须抛出
+        raise AssertionError("检查失败: " + str(name))
+
 
 
 def expect_error(name, keyword, fn):
@@ -52,6 +55,22 @@ def fresh_db():
     auth_store.DB_FILE = tmp / "auth.db"
     auth_store._inited = False
     auth_store.init_db()
+
+
+# pytest 收集不到 main() 的播种/清理流程;autouse fixture 给每个用例挂临时库。
+# fixture 必须定义在模块级,pytest 才能在收集阶段发现它。
+try:
+    import pytest as _pytest
+except ImportError:  # 独立运行(python test_auth.py)不依赖 pytest
+    _pytest = None
+
+if _pytest is not None:
+    @_pytest.fixture(autouse=True, scope="module")
+    def _fresh_temp_db():
+        # 与 main() 同生命周期:整个模块共用一次全新临时库+播种,
+        # 用例之间按文件顺序共享状态(test_seed 先播种,后面的用例消费)。
+        fresh_db()
+        yield
 
 
 def raw_query(sql, params=()):

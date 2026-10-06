@@ -20,6 +20,8 @@ def check(name, actual, expected=True):
         # pytest 收集时不看 run_all 的返回值，check 失败必须直接抛出才会算失败
         if "pytest" in sys.modules:
             raise AssertionError(f"{name}: 实际={actual!r} 期望={expected!r}")
+        if "pytest" in sys.modules:  # pytest 不看 run_all 的返回值,失败必须抛出才算失败
+            raise AssertionError("检查失败: " + str(name))
 
 
 def test_estimator_and_oversized_latest_history():
