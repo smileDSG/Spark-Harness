@@ -13,6 +13,7 @@ import {
 import type { ChatMessage, RunTrace, StreamEvent, TaskLedgerView } from "../types";
 import { expertHint, skillHint, skillLabel } from "../labels";
 import { TaskLedgerPanel, mergeTaskLedgerEvent } from "./TaskLedgerPanel";
+import { renderMarkdown } from "../markdown";
 import { EMPTY_TRACE, reduceTrace, RunTracePanel } from "./RunTracePanel";
 
 const SESSION_KEY = "spark_mobile_session";
@@ -293,9 +294,7 @@ export default function MobileChat({ user, onLogout }: Props) {
         {messages.map((m, i) => (
           <div key={i} className={`bubble-row${m.role === "user" ? " user" : ""}`}>
             <div className={`bubble${m.error ? " error" : ""}`}>
-              <div className="bubble-text">
-                <p>{m.content}</p>
-              </div>
+              <div className="bubble-text">{renderMarkdown(m.content)}</div>
               {m.meta && (
                 <div className="mchat-meta">
                   {m.meta.rounds} 轮 · {m.meta.seconds.toFixed(1)}s

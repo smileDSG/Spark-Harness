@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { fetchTrace } from "../api";
 import { ChatMessage } from "../types";
+import { renderMarkdown } from "../markdown";
 
 const STOPPED_LABEL: Record<string, string> = {
   done: "正常完成",
@@ -73,11 +74,7 @@ export default function MessageBubble({ msg }: { msg: ChatMessage }) {
   return (
     <div className={"bubble-row" + (isUser ? " user" : "")}>
       <div className={"bubble" + (msg.error ? " error" : "")}>
-        <div className="bubble-text">
-          {shown.split("\n").map((line, i) => (
-            <p key={i}>{line || "\u00A0"}</p>
-          ))}
-        </div>
+        <div className="bubble-text">{renderMarkdown(shown)}</div>
         {long && (
           <button className="expand" onClick={() => setExpanded(!expanded)}>
             {expanded ? "收起" : "展开全文"}
