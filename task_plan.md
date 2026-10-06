@@ -459,3 +459,11 @@
 - [complete] 定向测试 8 项：短历史零调用、只重写 text 簿记不变、用量上报、模型异常/空返回回退、超长裁剪、增量游标单调、pending_messages 与 build 同口径；回归 summary/context/loop/session 等 33 项通过。
 - [complete] 真实模型评测（`eval_summary_model.py`，6 场景两波，两臂对照）：模型摘要 0 噪声（确定性 1 次）、token -57%（29.7 vs 69.3）、第一波字面事实保留 13/16 vs 15/16；模型丢的 3 处全是字面形式变体（"评审 2026-09-30"→"评审时间为2026-09-30"等），信息未丢；质量门对缺事实摘要以 `required_fact_missing` 正确拒绝并回退——开着开关最坏情况等于回退路径。报告 `docs/reports/2026-10-04-summary-model-evaluation.md`。
 - [partial] 字面形式漂移是后续 Prompt 迭代点；质量门 required_facts 声明规范需补"用稳定词元"指引，中期加同义词组语义（与 benchmark `_answer_ok` 同款）；语义/可读性评分与人工抽检未做。
+
+### Phase 99：工具观察压缩改造（2026-10-04）
+
+- **根因：** `PromptContextBuilder.prepare_messages` 对"最后一条之外"的全部工具结果**无条件**替换成裸标记"[较早的工具结果已省略]"——不看预算；两条并行 `read_file` 里模型永远只能看到最后一条，多文件任务直接答"内容被省略了"并向用户索要内容（v2 复跑残余失败的最大真实根因）。`agent_loop._trim` 虽有预算门控，但随后被 prepare_messages 无条件覆盖。
+- **修复：** ①`compress_tool_content()`：结构化存根（保留原文首尾片段 + "可重新调用该工具"提示），内容不超 keep_tokens 不压、存根幂等；②`prepare_messages(tool_result_budget=...)` 三道闸：工具总 token 超预算才压存根 → 输入预算装不下时逐条收紧（存根→裸标记，保留 tool_call_id 配对）→ 历史裁剪仍是最后手段；失败证据任何情况下不压；③`_trim` 同步改用存根；④`truncated` 检测兼容新旧两种标记。
+- **测试修正：** `test_prompt_context.check()` 在 pytest 下抛 AssertionError（此前只打印，检查失败被静默吞掉——测试完整性修复）；更新老压缩测试断言（极小预算端态=裸标记，与旧版一致），新增 4 项（小结果不压/超预算压存根/失败证据保留/存根边界）。8 项 + 回归 63 项通过。
+- **验证（v3 复跑）：** multi_tool_plan + parallel_read 两个类目 10 场景 ×3 = 30/30 全过（v2 同口径 22/30）；抽查答案确认真实理解恢复（parallel_read_03 在 v2 答错"最慢阶段"，v3 给出完整正确的三阶段对比）。代价：多文件任务 token 升高（约 3.3k→11k 的场景），是"看得到全部结果"的正常成本。
+- [partial] 真实大结果（>900 token）下存根保留首尾各约 60 token 是否够用，需要真实使用验证；check() 断言化的修正目前只做了 test_prompt_context.py，其余自研测试文件同样存在 check 失败被吞的问题。

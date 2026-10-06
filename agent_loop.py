@@ -60,7 +60,13 @@ from contracts import (
 )
 from context_policy import ContextPolicy
 from context_summary import RollingSummaryBuilder
-from prompt_context import PromptContextBuilder, estimate_tokens, tokenizer_info
+from prompt_context import (
+    PromptContextBuilder,
+    compress_tool_content,
+    estimate_tokens,
+    tokenizer_info,
+    _is_compressed_tool_result,
+)
 from summary_quality import choose_summary, evaluate_summary
 from summary_generator import (
     DeterministicSummaryGenerator,
@@ -1074,7 +1080,11 @@ def _history_block(history, rounds=None, char_budget=None):
 
 
 def _trim(messages):
-    """按统一 token 估算压缩旧工具结果，保留最后一次观察。"""
+    """按统一 token 估算压缩旧工具结果，保留最后一次观察。
+
+    压缩用结构化存根（compress_tool_content）保留首尾片段并提示可重读，
+    不再把整条结果替换成裸标记——多文件任务需要旧结果里的部分事实。
+    """
     result_msgs = [m for m in messages if m.get("role") == "tool"]
     total = sum(estimate_tokens(m.get("content", "")) for m in result_msgs)
     if total <= config.TOOL_RESULT_TOKEN_BUDGET:
@@ -1083,20 +1093,18 @@ def _trim(messages):
     candidates = [
         msg for msg in result_msgs if msg is not latest
         and not str(msg.get("content") or "").startswith("[工具执行失败]")
+        and not _is_compressed_tool_result(str(msg.get("content") or ""))
     ]
-    candidates.extend(
-        msg for msg in result_msgs if msg is not latest and msg not in candidates
-    )
     for msg in candidates:
         if total <= config.TOOL_RESULT_TOKEN_BUDGET:
             break
-        old_tokens = estimate_tokens(msg.get("content", ""))
-        replacement = "[较早的工具结果已省略]"
-        replacement_tokens = estimate_tokens(replacement)
-        if old_tokens <= replacement_tokens:
+        content = str(msg.get("content") or "")
+        compressed = compress_tool_content(content)
+        saved = estimate_tokens(content) - estimate_tokens(compressed)
+        if saved <= 0:
             continue
-        msg["content"] = replacement
-        total -= old_tokens - replacement_tokens
+        msg["content"] = compressed
+        total -= saved
     return messages
 
 

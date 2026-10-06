@@ -17,6 +17,9 @@ def check(name, actual, expected=True):
     print(f"  [{'通过' if ok else '失败'}] {name}")
     if not ok:
         print(f"         实际={actual!r} 期望={expected!r}")
+        # pytest 收集时不看 run_all 的返回值，check 失败必须直接抛出才会算失败
+        if "pytest" in sys.modules:
+            raise AssertionError(f"{name}: 实际={actual!r} 期望={expected!r}")
 
 
 def test_estimator_and_oversized_latest_history():
@@ -159,3 +162,75 @@ def run_all():
 
 if __name__ == "__main__":
     sys.exit(1 if run_all() else 0)
+
+
+# ---------------- Phase 99：工具结果压缩改造（预算门控 + 结构化存根） ----------------
+
+
+def test_prepare_messages_keeps_small_tool_results():
+    """多文件小结果（总 token 远低于预算）不再被无条件压成裸标记——
+    v2 复跑残余失败的根因（两条并行 read_file 只剩最后一条可见）。"""
+    from prompt_context import TOOL_RESULT_STUB_PREFIX
+    builder = PromptContextBuilder(total_budget=2000, output_reserve=100)
+    messages = [
+        {"role": "system", "content": "规则"},
+        {"role": "user", "content": "读取 a.md 和 b.md，指出唯一的风险项"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "call-a"}]},
+        {"role": "tool", "tool_call_id": "call-a", "content": "文件 a.md 的内容： 风险：质量下降"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "call-b"}]},
+        {"role": "tool", "tool_call_id": "call-b", "content": "文件 b.md 的内容： 风险：无"},
+    ]
+    prepared, pack = builder.prepare_messages(messages, stage="react")
+    text = "\n".join(str(m.get("content") or "") for m in prepared)
+    check("小结果 a.md 保留", "风险：质量下降" in text)
+    check("小结果 b.md 保留", "风险：无" in text)
+    check("未触发压缩动作", "tool_result:compress_oldest" not in pack.compression_actions)
+    check("无存根标记", TOOL_RESULT_STUB_PREFIX not in text)
+
+
+def test_prepare_messages_compresses_over_budget_with_stub():
+    from prompt_context import TOOL_RESULT_STUB_PREFIX
+    builder = PromptContextBuilder(total_budget=4000, output_reserve=100)
+    big_old = "很重要的旧结果正文，包含关键数字 4096。" * 80
+    messages = [
+        {"role": "user", "content": "分析两份文件"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "old"}]},
+        {"role": "tool", "tool_call_id": "old", "content": big_old},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "new"}]},
+        {"role": "tool", "tool_call_id": "new", "content": "最新结果"},
+    ]
+    prepared, pack = builder.prepare_messages(messages, stage="react")
+    old_msg = next(m for m in prepared if m.get("tool_call_id") == "old")
+    text = str(old_msg.get("content"))
+    check("超预算旧结果被压缩", text.startswith(TOOL_RESULT_STUB_PREFIX))
+    check("存根保留开头片段", "关键数字 4096" in text)
+    check("压缩动作可观察", "tool_result:compress_oldest" in pack.compression_actions)
+    check("最新结果原样保留",
+          any(str(m.get("content")) == "最新结果" for m in prepared))
+
+
+def test_prepare_messages_never_compresses_failure_evidence():
+    from prompt_context import TOOL_RESULT_STUB_PREFIX
+    builder = PromptContextBuilder(total_budget=4000, output_reserve=100)
+    failure = "[工具执行失败] important.md:42 文件锁定" + "细节" * 200
+    messages = [
+        {"role": "user", "content": "分析文件"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "f"}]},
+        {"role": "tool", "tool_call_id": "f", "content": failure},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "n"}]},
+        {"role": "tool", "tool_call_id": "n", "content": "最新结果"},
+    ]
+    prepared, _ = builder.prepare_messages(messages, stage="react")
+    f_msg = next(m for m in prepared if m.get("tool_call_id") == "f")
+    check("失败证据即使超预算也保留原文", str(f_msg.get("content")) == failure)
+    check("失败消息未打存根标记", not str(f_msg.get("content")).startswith(TOOL_RESULT_STUB_PREFIX))
+
+
+def test_compress_tool_content_boundaries():
+    from prompt_context import TOOL_RESULT_STUB_PREFIX, compress_tool_content
+    check("短内容原样返回", compress_tool_content("很短", keep_tokens=60) == "很短")
+    long_text = "开头标记A" + "F" * 400 + "结尾标记B"
+    stub = compress_tool_content(long_text, keep_tokens=60)
+    check("长内容打存根标记", stub.startswith(TOOL_RESULT_STUB_PREFIX))
+    check("保留开头与结尾", "开头标记A" in stub and "结尾标记B" in stub)
+    check("存根幂等（再压不再变化）", compress_tool_content(stub, keep_tokens=60) == stub)

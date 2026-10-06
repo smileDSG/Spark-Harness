@@ -127,6 +127,35 @@ def _truncate_text(text: str, token_budget: int) -> str:
     return text[:low]
 
 
+TOOL_RESULT_STUB_PREFIX = "[较早的工具结果已压缩——保留开头与结尾，需要完整内容请重新调用该工具]"
+
+
+def compress_tool_content(content: str, *, keep_tokens: int = 60) -> str:
+    """把一条旧工具结果压成"开头 + 结尾"的结构化存根。
+
+    旧的裸标记（"[较早的工具结果已省略]"）让模型拿不到任何事实，
+    多文件任务里会直接答"内容被省略了"并向用户索要内容（2026-10-04 v2 复跑
+    的主要残余失败根因）。存根保留原文首尾片段并提示可以重读；
+    内容本身不超过 keep_tokens 时不压（压了不省 token 还丢信息）。
+    """
+    text = str(content or "").strip()
+    if not text:
+        return text
+    if text.startswith(TOOL_RESULT_STUB_PREFIX):
+        return text  # 已是存根，不再重压（幂等）
+    if estimate_tokens(text) <= keep_tokens:
+        return text
+    chars = max(keep_tokens * 2, 20)
+    head = text[:chars // 2].rstrip()
+    tail = text[-(chars - chars // 2):].lstrip()
+    return f"{TOOL_RESULT_STUB_PREFIX}\n{head}……{tail}"
+
+
+def _is_compressed_tool_result(content: str) -> bool:
+    text = str(content or "").lstrip()
+    return text.startswith(TOOL_RESULT_STUB_PREFIX) or text.startswith("[较早的工具结果已省略]")
+
+
 def _observation_text(observation: Any, *, compact_success: bool) -> str:
     if hasattr(observation, "to_dict"):
         observation = observation.to_dict()
@@ -486,7 +515,7 @@ class PromptContextBuilder:
                 estimated_tokens=_messages_tokens(tool_messages),
                 original_tokens=_messages_tokens(tool_messages),
                 truncated=any(
-                    str(message.get("content") or "").startswith("[较早的工具结果已省略]")
+                    _is_compressed_tool_result(str(message.get("content") or ""))
                     for message in tool_messages
                 ),
             ),
@@ -515,8 +544,14 @@ class PromptContextBuilder:
 
     def prepare_messages(
         self, messages, *, ledger=None, stage: str = "unknown",
+        tool_result_budget: int | None = None,
     ) -> tuple[list[dict[str, Any]], PromptContextPack]:
-        """压缩真实消息链，同时保持最后目标和 assistant/tool 配对。"""
+        """压缩真实消息链，同时保持最后目标和 assistant/tool 配对。
+
+        tool_result_budget：工具结果总 token 预算；None 时用
+        config.TOOL_RESULT_TOKEN_BUDGET。只有超预算才压缩旧工具结果，
+        且压缩用结构化存根（compress_tool_content）而不是裸标记。
+        """
         prepared = [dict(message) for message in messages]
         actions: list[str] = []
         input_budget = self.policy.input_budget
@@ -525,15 +560,50 @@ class PromptContextBuilder:
             index for index, message in enumerate(prepared) if message.get("role") == "tool"
         ]
         latest_tool = tool_indices[-1] if tool_indices else None
+        # 旧版对"最后一条之外"的全部工具结果无条件替换成裸标记——即使总量远低于
+        # 预算，多文件任务也永远只能看到最后一条（v2 复跑残余失败的根因）。
+        # 现在只在工具总 token 超过预算时压缩，且用结构化存根保留首尾片段。
+        tool_budget = int(tool_result_budget if tool_result_budget is not None
+                          else config.TOOL_RESULT_TOKEN_BUDGET)
+        tool_total = sum(
+            estimate_tokens(str(prepared[index].get("content") or ""))
+            for index in tool_indices
+        )
         for index in tool_indices:
-            if index == latest_tool:
+            if index == latest_tool or tool_total <= tool_budget:
                 continue
             content = str(prepared[index].get("content") or "")
-            replacement = "[较早的工具结果已省略]"
-            if estimate_tokens(content) > estimate_tokens(replacement):
-                prepared[index]["content"] = replacement
-                if "tool_result:compress_oldest" not in actions:
-                    actions.append("tool_result:compress_oldest")
+            if content.lstrip().startswith("[工具执行失败]"):
+                continue  # 失败证据永远保留（与 _trim 同语义）
+            compressed = compress_tool_content(content)
+            saved = estimate_tokens(content) - estimate_tokens(compressed)
+            if saved <= 0:
+                continue
+            prepared[index]["content"] = compressed
+            tool_total -= saved
+            if "tool_result:compress_oldest" not in actions:
+                actions.append("tool_result:compress_oldest")
+
+        # 第二道：输入预算本身就装不下工具结果时（工具预算可能大于输入预算），
+        # 先把旧工具结果逐条收紧（存根 → 必要时裸标记），历史裁剪才是最后手段——
+        # 工具证据服务当前任务，旧历史可以先让路。
+        while _messages_tokens(prepared) > input_budget:
+            victim = next(
+                (index for index in tool_indices
+                 if index != latest_tool
+                 and not str(prepared[index].get("content") or "").lstrip().startswith("[工具执行失败]")
+                 and not str(prepared[index].get("content") or "").lstrip().startswith("[较早的工具结果已省略]")),
+                None,
+            )
+            if victim is None:
+                break
+            content = str(prepared[victim].get("content") or "")
+            target = compress_tool_content(content)
+            if estimate_tokens(target) >= estimate_tokens(content):
+                target = "[较早的工具结果已省略]"
+            prepared[victim]["content"] = target
+            if "tool_result:compress_oldest" not in actions:
+                actions.append("tool_result:compress_oldest")
 
         last_user = next(
             (index for index in range(len(prepared) - 1, -1, -1)

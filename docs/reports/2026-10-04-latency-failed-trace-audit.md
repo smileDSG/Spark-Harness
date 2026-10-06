@@ -178,3 +178,11 @@ budget_guard 19 / loop_replan 6 / done 19。candidate 的 loop_replan 停止更�
 `latency-v2-*-labelled.json`、`latency-v2-comparison-labelled.json`、
 `latency-quality-annotations-v2.json`（243 条，含 3 条孤儿条目与 3 条重采标注）、
 `latency-v2-review.jsonl` 与 `_v2_failed_review.json`（审查底稿）。
+
+## 2026-10-04 v3 追记：观察压缩修复后多文件类目清零
+
+审计 v2 节列出的残余失败第 1 项（观察压缩隐去内容）已修复：根因不是 token 预算，
+而是 `prepare_messages` 对最后一条之外的工具结果无条件打裸标记（24 字节的 fixture
+文件也照压）。修复为三道闸 + 结构化存根（Phase 99）后，multi_tool_plan 与
+parallel_read 两个类目 10 场景 ×3 复跑 **30/30 全过**（v2 同口径 22/30）。
+残余失败里剩下的 retry 意译（判据字面）与 0.0 KB 显示两项见 Phase 96/97 台账。
