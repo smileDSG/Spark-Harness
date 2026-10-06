@@ -5,12 +5,14 @@ import {
   SkillInfo,
   fetchExperts,
   fetchSessionMessages,
+  fetchSessionTaskLedger,
   fetchSkills,
   getWorkRoot,
   sendAgentStream,
 } from "../api";
-import type { ChatMessage, RunTrace, StreamEvent } from "../types";
+import type { ChatMessage, RunTrace, StreamEvent, TaskLedgerView } from "../types";
 import { expertHint, skillHint, skillLabel } from "../labels";
+import { TaskLedgerPanel, mergeTaskLedgerEvent } from "./TaskLedgerPanel";
 import { EMPTY_TRACE, reduceTrace, RunTracePanel } from "./RunTracePanel";
 
 const SESSION_KEY = "spark_mobile_session";
@@ -59,6 +61,8 @@ export default function MobileChat({ user, onLogout }: Props) {
   // 专家：和桌面端同一套清单；选中后由专家统管人设/技能（null = 默认专家）
   const [experts, setExperts] = useState<ExpertInfo[]>([]);
   const [expertId, setExpertId] = useState<string | null>(null);
+  // M03：任务步骤条。事件合并语义与桌面端同一份（TaskLedgerPanel.mergeTaskLedgerEvent）。
+  const [taskLedger, setTaskLedger] = useState<TaskLedgerView | null>(null);
   const scrollRef = useRef<HTMLDivElement>(null);
 
   const refreshWorkRoot = useCallback(() => {
@@ -112,6 +116,8 @@ export default function MobileChat({ user, onLogout }: Props) {
       .catch(() => {
         /* 会话可能已被清理，当作新会话即可 */
       });
+    // 刷新/切页回来：账本最后一次快照从会话接口恢复（失败就当没有步骤条）
+    fetchSessionTaskLedger(sid).then(setTaskLedger).catch(() => setTaskLedger(null));
   }, []);
 
   useEffect(() => {
@@ -162,12 +168,21 @@ export default function MobileChat({ user, onLogout }: Props) {
           if (e.type === "session") {
             setSessionId(String(e.session_id));
             localStorage.setItem(SESSION_KEY, String(e.session_id));
+          } else if (e.type === "task_ledger" || e.type === "task_ledger_changed") {
+            setTaskLedger((prev) => mergeTaskLedgerEvent(prev, e));
           } else if (e.type === "delta") {
             setLive((prev) => ({
               status: prev?.status ?? "正在生成…",
               text: (prev?.text ?? "") + String(e.text ?? ""),
             }));
           } else if (e.type === "done") {
+            const ledgerEvents = Array.isArray(e.run_events)
+              ? e.run_events.filter((ev: StreamEvent) => ev.type === "task_ledger_changed")
+              : [];
+            const latestLedgerEvent = ledgerEvents[ledgerEvents.length - 1];
+            if (latestLedgerEvent) {
+              setTaskLedger((prev) => mergeTaskLedgerEvent(prev, latestLedgerEvent));
+            }
             setPendingRunId(
               e.stopped_by === "ask_user" && e.run_id ? String(e.run_id) : null,
             );
@@ -226,6 +241,7 @@ export default function MobileChat({ user, onLogout }: Props) {
     setSessionId(null);
     setPendingRunId(null);
     setMessages([]);
+    setTaskLedger(null);
     setError(null);
   };
 
@@ -310,6 +326,9 @@ export default function MobileChat({ user, onLogout }: Props) {
             </div>
           </div>
         )}
+
+        {/* M03：任务步骤条（多步任务时显示当前进行到哪一步） */}
+        {taskLedger && <TaskLedgerPanel ledger={taskLedger} />}
 
         {/* Wave 5 子项4：过程观测面板（技能/引用/工具/审批/未完成项，不含内部 Prompt） */}
         <RunTracePanel trace={trace} />

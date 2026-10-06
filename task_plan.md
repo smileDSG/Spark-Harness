@@ -467,3 +467,12 @@
 - **测试修正：** `test_prompt_context.check()` 在 pytest 下抛 AssertionError（此前只打印，检查失败被静默吞掉——测试完整性修复）；更新老压缩测试断言（极小预算端态=裸标记，与旧版一致），新增 4 项（小结果不压/超预算压存根/失败证据保留/存根边界）。8 项 + 回归 63 项通过。
 - **验证（v3 复跑）：** multi_tool_plan + parallel_read 两个类目 10 场景 ×3 = 30/30 全过（v2 同口径 22/30）；抽查答案确认真实理解恢复（parallel_read_03 在 v2 答错"最慢阶段"，v3 给出完整正确的三阶段对比）。代价：多文件任务 token 升高（约 3.3k→11k 的场景），是"看得到全部结果"的正常成本。
 - [partial] 真实大结果（>900 token）下存根保留首尾各约 60 token 是否够用，需要真实使用验证；check() 断言化的修正目前只做了 test_prompt_context.py，其余自研测试文件同样存在 check 失败被吞的问题。
+
+### Phase 100：任务账本前端展示收口（2026-10-06）
+
+- **现状盘点：** 10 月的扩展层工作已把桌面端做齐（TaskLedgerPanel、SSE 双事件消费、pickSession 恢复）——09-29 审计的"前端展示仍缺"已过期；真正的缺口是移动端完全没有账本展示，且恢复接口路径错误。
+- **共享化：** 新增 `web/src/components/TaskLedgerPanel.tsx`（面板 + 状态标签 + `mergeTaskLedgerEvent` 事件合并），桌面 Workspace 与移动 MobileChat 共用同一份合并语义，不再各自演化。
+- **移动端接入：** MobileChat 补 taskLedger 状态、SSE 两类事件消费、done 帧 run_events 兜底、`fetchSessionTaskLedger` 会话恢复、newChat 清空、面板渲染（RunTracePanel 之上）。
+- **顺手修了一个真 bug：** `api.ts` 的账本恢复请求路径少写 `/sessions` 前缀（`/{sid}/task-ledger` → 404 被 catch 静默吞掉）——**桌面端的刷新恢复一直是坏的**，修复后移动/桌面刷新都能还原最后快照。
+- **E2E 烟测（真机浏览器，390×844 移动视口）：** ①执行中实时显示"进行中/下一步 execute/三步状态/错误计数"；②完成后显示"已完成/finish"；③刷新后从 `/sessions/{sid}/task-ledger` 完整还原最后快照（含 blocked 步骤与证据/错误计数）。
+- [partial] controller 唯一写入口的审计遗留：`ledger_adapter` 存在时步骤写入口已收敛，但 Step 视图同步散落多处，未单独切片验证。

@@ -387,7 +387,7 @@ export async function fetchSessionTaskLedger(
   sessionId: string,
 ): Promise<TaskLedgerView | null> {
   const data = await request<{ ledger: TaskLedgerView | null }>(
-    `/${sessionId}/task-ledger`,
+    `/sessions/${sessionId}/task-ledger`,
   );
   return data.ledger ?? null;
 }
