@@ -1020,7 +1020,48 @@ def uninstall_skill(skill_id):
 # ---------- 对外只暴露这几个函数 ----------
 
 
-def get_tool_specs(skill=None, connectors=None):
+def _first_sentence(text, cap):
+    """精简模式用:取第一句话,超长截断。宁可短,不丢句号语义。"""
+    text = " ".join(str(text or "").split())
+    if len(text) <= cap:
+        return text
+    for sep in ("。", "；", ";", "，"):
+        idx = text.find(sep)
+        if 0 < idx <= cap:
+            return text[:idx] + ("。" if sep == "。" else "")
+    return text[:cap] + "…"
+
+
+def _slim_spec(spec: dict) -> dict:
+    """把一条完整说明书压成精简版:描述取首句,参数说明截短。
+
+    2026-10 实测:9 个工具全量说明书 3710 字符(8K 窗口的 45.3%),
+    越过了成本红线;精简后目标回到 7 工具时代的水平(~2600 以下)。
+    开关见 config.TOOL_SPEC_SLIM,默认关。
+    """
+    fn = spec["function"]
+    slim_params = {}
+    for pname, pdef in (fn.get("parameters", {}).get("properties") or {}).items():
+        if isinstance(pdef, dict):
+            # 参数说明整个去掉:参数名大多自解释,质量影响交给基准对照判定
+            slim_params[pname] = {"type": pdef.get("type", "string")}
+        else:
+            slim_params[pname] = pdef
+    return {
+        "type": "function",
+        "function": {
+            "name": fn["name"],
+            "description": _first_sentence(fn.get("description"), 48),
+            "parameters": {
+                "type": "object",
+                "properties": slim_params,
+                "required": fn.get("parameters", {}).get("required", []),
+            },
+        },
+    }
+
+
+def get_tool_specs(skill=None, connectors=None, slim=None):
     """把花名册整理成模型认识的标准格式，交给连接器发出去。
 
     skill：按技能过滤工具。None / general 返回全部；其他技能只返回
@@ -1056,6 +1097,10 @@ def get_tool_specs(skill=None, connectors=None):
                 },
             }
         )
+    if slim is None:
+        slim = bool(getattr(config, "TOOL_SPEC_SLIM", False))
+    if slim:
+        specs = [_slim_spec(s) for s in specs]
     return specs
 
 

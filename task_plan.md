@@ -503,3 +503,12 @@
 - **烟测：** 页面创建自动化 → 调度线程自动执行（有真实运行记录）→ 手动触发返回正确答案（"自动化链路正常。"）→ SW 修复后列表实时渲染。
 - **验证：** test_automations 9 + test_mcp_connector 6 + API 回归 24 项通过。
 - [partial] MCP 只实现 stdio + tools（无 resources/prompts/sampling、无 HTTP 传输）；自动化无 cron 全语法与多实例选主；「按需给工具」(说明书成本 45%) 仍是候选切片。
+
+### Phase 104：工具说明书精简模式（按需给工具第一刀）（2026-10-06）
+
+- **信号：** 9 工具全量说明书 3710 字符（8K 窗口的 45.3%），越过 3200 成本红线（Phase 102 发现）。
+- **实现：** `tools.get_tool_specs(slim=None)` 单一收口——精简=描述取首句（≤48 字）+ 参数只留类型（去掉参数说明，参数名自解释）；`config.TOOL_SPEC_SLIM` 门控；latency_benchmark 的 SAFE_CONFIG_KEYS 加同名键支持 A/B。说明书 3710 → **2281 字符**（回到 7 工具时代以下）。
+- **A/B 实测（spec-v1，工具类目 4 类 20 场景 ×3 = 60 条/臂）：** 工具正确率两臂均 **0 错误**；token 总量 381,615 → 289,726（**-24%**）；预算收口 20 → 11；task 失败 6 vs 5（均为 retry 类已知意译问题，与说明书无关）。e2e p50 持平（2.25/2.23s），p95 13.5s 略差来自长尾预算循环（budget 收口更少是因省了说明书 token）。
+- **决策：** 证据支持精简为**默认**（config 默认 true、.env 注明回退方式）；全量说明书保留为 `slim=False` 的最坏情况参照。test_editing 红线随默认值更新为 2450。
+- **验证：** test_tools_spec 5 项（含"默认即精简"行为锁定）+ editing/automations/mcp/loop/run/session 等回归全过。
+- [partial] 精简的参数说明全部去掉，复杂工具（run_python 4 参数）在真实使用中的表现待观察；下一刀"按技能/专家进一步收窄说明书"待真实场景需求。

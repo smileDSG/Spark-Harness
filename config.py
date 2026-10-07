@@ -52,6 +52,12 @@ REFLEXION_ON = _get("REFLEXION_ON", "true").strip().lower() == "true"
 #   isolated = 严格隔离（最省 token，但"对比 A 和 B"这类任务会吃力）
 #   carry    = 带上前面步骤的精简结果（对比类更稳，token 略高）
 STEP_CONTEXT = _get("STEP_CONTEXT", "carry").strip().lower()
+
+# 工具说明书精简模式（Phase 104）：描述取首句、参数只留类型。
+# 默认开——A/B 实测（spec-v1，工具类目 60 条×2 臂）：工具正确率两臂均为 0 错误，
+# token 总量 381,615 → 289,726（-24%），预算收口 20→11；说明书 3710 → 2281 字符。
+# 要回全量说明书（含参数级详细说明）就在 .env 设 TOOL_SPEC_SLIM=false。
+TOOL_SPEC_SLIM = _get("TOOL_SPEC_SLIM", "true").strip().lower() == "true"
 CARRY_CHARS = int(_get("CARRY_CHARS", "300"))
 
 # 组件② 工具层用：笔记根目录（相对本项目目录；工具只能在这个目录内活动）
