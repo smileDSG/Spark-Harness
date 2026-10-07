@@ -73,3 +73,28 @@ export interface TaskLedgerView {
   evidence_count?: number;
   error_count?: number;
 }
+
+/** 自动化流程（Phase 103：定时任务 = 一条 prompt + 一个调度）。 */
+export interface AutomationItem {
+  id: number;
+  owner: string;
+  name: string;
+  prompt: string;
+  schedule: string;
+  enabled: number;
+  created_at: string;
+  last_run_at: string | null;
+  next_run_at: string | null;
+  run_count: number;
+}
+
+export interface AutomationRun {
+  id: number;
+  automation_id: number;
+  started_at: string;
+  finished_at: string | null;
+  status: string;
+  answer_preview: string | null;
+  trace_id: string | null;
+  error: string | null;
+}

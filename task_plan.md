@@ -493,3 +493,13 @@
 - **配套：** 新增 `start-all.bat`（一键起模型 8081 + API 8000，含残留进程清理）。
 - **验证：** 15 个断言化文件 pytest 全绿（81+19+23+44 项相关回归此前已过）；真实库剩余 9 个账号、6 张邀请码（含引导码与实验码）。
 - [partial] 工具说明书成本越线（45%）是真实信号，"按需给工具"（按技能/专家收窄说明书）列为后续切片候选。
+
+### Phase 103：自动化流程 + MCP stdio 客户端连接器（2026-10-06）
+
+- **输入：** 六家 harness 调研（Trae SOLO/Qoder Quest/Codex 云任务与插件/Claude Code subagents+hooks/WorkBuddy 定时/ZCode cron+闲时），共同底线两条：定时任务（四家都有）与 MCP（六家都有）；见 `docs/sources/2026-10-06-harness-features-survey.md`。
+- **自动化流程：** `automations.py`——SQLite 两表（automations/automation_runs）、两种调度语法（every:分钟 / daily:HH:MM，拒绝 cron 全语法不猜自然语言）、调度线程随 API 启动（20s 轮询、单 worker 串行）、执行=普通 agent_loop.run（owner/工作根/预算门全同手动请求）。语义：手动触发不改 next_run_at；重启按 next_run_at 补跑一次；失败只记运行历史不拖垮调度线程；owner 隔离。API 6 个端点 + 桌面/移动「⏰ 自动化」页面。测试 9 项。
+- **MCP 连接器：** `connectors/mcp/connector.py`——stdio JSON-RPC 2.0 客户端（initialize 握手 / tools-list 登记 / tools-call 归一），零第三方依赖；server 进程随 API 存活、崩溃自动重启一次；isError 归失败不伪装成功；元数据走缺省 execute/high/ask。目录名即登记名（mcp__<目录名>__<工具名>）。默认不启用。测试 6 项（内置真子进程假 server 走完整协议，含崩溃重启与 manager 登记路径）。
+- **真 bug（影响全应用）：** `sw.js` 旧缓存规则只排除 `/api` 前缀，但本应用 API 全是根路径——所有同源 GET 被缓存优先，首次响应被永久冻结（自动化列表第一次为空后就一直空）。重写为静态资源白名单 + 缓存版本 v2 清脏数据。同时修正 Phase 102 的误诊补注：SW 确实存在这个真实缺陷（范围是 API GET 冻结，不是 bundle 加载）。
+- **烟测：** 页面创建自动化 → 调度线程自动执行（有真实运行记录）→ 手动触发返回正确答案（"自动化链路正常。"）→ SW 修复后列表实时渲染。
+- **验证：** test_automations 9 + test_mcp_connector 6 + API 回归 24 项通过。
+- [partial] MCP 只实现 stdio + tools（无 resources/prompts/sampling、无 HTTP 传输）；自动化无 cron 全语法与多实例选主；「按需给工具」(说明书成本 45%) 仍是候选切片。

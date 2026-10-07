@@ -22,6 +22,7 @@ import {
 } from "../api";
 import { ChatMessage, StreamEvent, TaskLedgerView } from "../types";
 import { TaskLedgerPanel, mergeTaskLedgerEvent } from "./TaskLedgerPanel";
+import Automations from "./Automations";
 
 interface Props {
   user: AuthUser;
@@ -34,13 +35,14 @@ interface Props {
 }
 
 /** hash 路由段 → 主区显示哪一块 */
-function panelFromHash(): { memories: boolean; market: boolean; connectors: boolean; experts: boolean } {
+function panelFromHash(): { memories: boolean; market: boolean; connectors: boolean; experts: boolean; automations: boolean } {
   const r = (window.location.hash.replace(/^#\/?/, "").split("/")[0] || "chat").toLowerCase();
   return {
     memories: r === "memories",
     market: r === "skills",
     connectors: r === "connectors",
     experts: r === "experts",
+    automations: r === "automations",
   };
 }
 
@@ -346,6 +348,7 @@ export default function Workspace({ user, onLogout, forcePanel }: Props) {
           : route === "memories" ? <MemoryReview />
           : route === "connectors" ? <ConnectorMarket />
           : route === "experts" ? <ExpertMarket />
+          : route === "automations" ? <Automations />
           : <Chat
             messages={messages}
             thinking={thinking}

@@ -24,6 +24,8 @@
 18. `reports/2026-10-04-latency-failed-trace-audit.md`：延迟 benchmark 90 条失败 Trace 的根因审计（answer 管道假影 / 判据假阴性 / 真实内容缺口）与 answer_quality 标注后的正式对比。
 19. `experts.md`、`connectors.md`、`skills-market.md`：扩展层（专家 / 连接器 / 技能市场）三个面的实现与使用文档。
 20. `../data/rag_eval_baseline.json`、`../data/rag_eval_holdout.json`、`../data/rag_eval_rerank.json`：RAG 接入 Agent Loop 后的开发集 / holdout / 重排评测产物。
+21. `sources/2026-10-06-harness-features-survey.md`：六家 harness（Trae/Qoder/Codex/Claude Code/WorkBuddy/ZCode）辅助能力对照与选型。
+22. `automations.md`：自动化流程（定时任务）的使用与语义文档；`connectors.md` 附 MCP stdio 客户端连接器。
 
 ## 目录说明
 

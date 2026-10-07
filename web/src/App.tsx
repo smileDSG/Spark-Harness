@@ -4,6 +4,7 @@ import MobileChat from "./components/MobileChat";
 import Files from "./components/Files";
 import MobileSkills from "./components/MobileSkills";
 import MobileConnectors from "./components/MobileConnectors";
+import MobileAutomations from "./components/MobileAutomations";
 import MobileExperts from "./components/MobileExperts";
 import Workspace from "./components/Workspace";
 import {
@@ -135,6 +136,7 @@ export default function App() {
     if (route === "skills") return <MobileSkills user={user as AuthUser} />;
     if (route === "experts") return <MobileExperts user={user as AuthUser} />;
     if (route === "connectors") return <MobileConnectors user={user as AuthUser} />;
+    if (route === "automations") return <MobileAutomations user={user as AuthUser} />;
     if (route === "memories") {
       return <Workspace user={user as AuthUser} onLogout={handleLogout} forcePanel="memories" />;
     }

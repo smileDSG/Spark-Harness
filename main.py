@@ -62,6 +62,7 @@ import expert_store
 import tools
 import workroot_store
 import connector_manager
+import automations
 import tracer as trace_store
 from worker_supervisor import (
     PersistentWorkerSupervisor,
@@ -214,6 +215,13 @@ def _cleanup_trace_retention():
             print("[connectors] 未启用任何连接器（ENABLED_CONNECTORS 为空）")
     except Exception as err:  # noqa: BLE001
         print(f"[connectors] 启动加载失败（不影响服务）：{type(err).__name__}: {err}")
+    # 启动自动化调度线程：到点的定时任务串行执行，失败不阻断启动。
+    try:
+        automations.init_db()
+        automations.get_scheduler().start()
+        print("[automations] 调度线程已启动（每 20s 轮询到点任务）")
+    except Exception as err:  # noqa: BLE001
+        print(f"[automations] 调度线程启动失败（不影响服务）：{type(err).__name__}: {err}")
 
 # 允许跨域：本地应用，任何来源都放行。
 # 这样即使前端页面不是从 5174 打开的（比如嵌在别的预览面板里），也能直连 8000 的接口。
@@ -464,6 +472,82 @@ def connectors(user: dict = Depends(require_user)):
     """已加载的连接器及其工具清单（与 /skills 对齐，供前端选择/展示）。"""
     return {"connectors": connector_manager.list_connectors(), "enabled": config.ENABLED_CONNECTORS}
     return {"ok": True}
+
+
+# ---------------------------------------------------------------- 自动化流程
+
+def _automation_error(err: automations.AutomationError):
+    raise HTTPException(status_code=400, detail=str(err))
+
+
+@app.get("/automations")
+def automations_list(user: dict = Depends(require_user)):
+    automations.init_db()
+    return {"automations": automations.list_automations(user["username"])}
+
+
+@app.post("/automations")
+def automations_create(req: dict, user: dict = Depends(require_user)):
+    automations.init_db()
+    try:
+        item = automations.create_automation(
+            user["username"], req.get("name"), req.get("prompt"), req.get("schedule")
+        )
+    except automations.AutomationError as err:
+        _automation_error(err)
+    return item
+
+
+@app.patch("/automations/{auto_id}")
+def automations_update(auto_id: int, req: dict, user: dict = Depends(require_user)):
+    try:
+        item = automations.update_automation(
+            auto_id, user["username"],
+            enabled=req.get("enabled"),
+            name=req.get("name"),
+            prompt=req.get("prompt"),
+            schedule=req.get("schedule"),
+        )
+    except automations.AutomationError as err:
+        _automation_error(err)
+    if item is None:
+        raise HTTPException(status_code=404, detail="自动化不存在")
+    return item
+
+
+@app.delete("/automations/{auto_id}")
+def automations_delete(auto_id: int, user: dict = Depends(require_user)):
+    if not automations.delete_automation(auto_id, user["username"]):
+        raise HTTPException(status_code=404, detail="自动化不存在")
+    return {"ok": True}
+
+
+@app.get("/automations/{auto_id}/runs")
+def automations_runs(auto_id: int, user: dict = Depends(require_user)):
+    runs = automations.list_runs(auto_id, user["username"])
+    if runs is None:
+        raise HTTPException(status_code=404, detail="自动化不存在")
+    return {"runs": runs}
+
+
+@app.post("/automations/{auto_id}/run")
+def automations_run_now(auto_id: int, user: dict = Depends(require_user)):
+    """手动触发一次：复用队列通道，跑完返回结果摘要。"""
+    item = automations.get_automation(auto_id, user["username"])
+    if item is None:
+        raise HTTPException(status_code=404, detail="自动化不存在")
+
+    def job():
+        return automations.run_one_now(item)
+
+    try:
+        result = _submit_work(job)
+    except SupervisorQueueFull as err:
+        raise HTTPException(
+            status_code=429,
+            detail=errors.MSG_QUEUE_TIMEOUT.format(seconds=config.QUEUE_WAIT_SECONDS),
+        ) from err
+    return _wait_work(result)
 
 
 def _run_agent_request(

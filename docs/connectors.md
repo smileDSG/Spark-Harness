@@ -186,3 +186,32 @@ def build(cfg: dict) -> ConnectorSource:
 - 工具名加 `mcp__` 前缀，隔离命名空间。
 - shell 连接器 cwd 锁在项目目录内，超时兜底。
 - 连接器包内可执行内容由 `build()` 自行负责；宿主只调用 `list_tools` / `call_tool`，不主动加载未知代码。
+
+---
+
+## 附：MCP stdio 客户端连接器（Phase 103，参考实现）
+
+`connectors/mcp/connector.py` 是一个**通用 MCP 客户端**：把任意外部 MCP server
+（stdio 传输）的工具登记进能力登记表，协议面为最低公共实现——
+
+```
+spawn 子进程 → initialize 握手 → notifications/initialized
+→ tools/list（登记为 mcp__<目录名>__<工具名>）→ tools/call
+```
+
+零第三方依赖（json + subprocess + 线程），响应按 id 匹配、通知丢弃、单请求超时可配。
+
+启用方式：
+
+1. 复制 `connectors/mcp/connector.py` 到新目录，如 `connectors/mcp-filesystem/`；
+2. 同目录放 `.env`：
+   ```ini
+   MCP_COMMAND=uvx          # MCP server 启动命令
+   MCP_ARGS=mcp-server-fetch,--verbose   # 逗号分隔的参数
+   MCP_TIMEOUT=30           # 单次请求超时秒（可选）
+   ```
+3. 主 `.env` 的 `ENABLED_CONNECTORS` 加上 `mcp-filesystem`。
+
+行为要点：server 进程随 API 存活，崩溃后下次调用自动重启一次；`isError=true` 的
+调用归为失败（不伪装成功）；工具元数据用缺省 execute/high/ask，未知默认 deny 不变。
+测试见 `test_mcp_connector.py`（内置一个真子进程假 server 走完整协议）。

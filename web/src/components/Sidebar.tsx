@@ -97,6 +97,12 @@ export default function Sidebar({
         >
           <span className="nav-ico" aria-hidden>⇄</span> 外部服务
         </button>
+        <button
+          className={"nav-item" + (route === "automations" ? " active" : "")}
+          onClick={() => (window.location.hash = "#/automations")}
+        >
+          <span className="nav-ico" aria-hidden>⏰</span> 自动化
+        </button>
       </nav>
 
       <div className="session-list">

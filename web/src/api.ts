@@ -15,7 +15,7 @@
 //   任何业务接口回 401，都说明 token 已经失效（过期，或在别处退出了）。
 //   与其让每个调用点各写一遍"要不要跳登录页"，不如在这里回调一次（见 setUnauthorizedHandler）。
 
-import type { StreamEvent, TaskLedgerView } from "./types";
+import type { AutomationItem, AutomationRun, StreamEvent, TaskLedgerView } from "./types";
 
 export interface ToolTraceItem {
   round: number;
@@ -587,4 +587,40 @@ export async function sendAgentStream(
       }
     }
   }
+}
+
+// ---------------- 自动化流程（Phase 103） ----------------
+
+export async function fetchAutomations(): Promise<AutomationItem[]> {
+  const data = await request<{ automations: AutomationItem[] }>("/automations");
+  return data.automations ?? [];
+}
+
+export function createAutomation(body: {
+  name: string; prompt: string; schedule: string;
+}): Promise<AutomationItem> {
+  return postJson<AutomationItem>("/automations", body);
+}
+
+export function patchAutomation(
+  id: number, body: Partial<{ enabled: boolean; name: string; prompt: string; schedule: string }>,
+): Promise<AutomationItem> {
+  return request<AutomationItem>(`/automations/${id}`, {
+    method: "PATCH",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
+export function deleteAutomation(id: number): Promise<{ ok: boolean }> {
+  return request<{ ok: boolean }>(`/automations/${id}`, { method: "DELETE" });
+}
+
+export function runAutomationNow(id: number): Promise<{ automation: string; status: string; answer_preview?: string; error?: string }> {
+  return postJson<{ automation: string; status: string }>(`/automations/${id}/run`, {});
+}
+
+export async function fetchAutomationRuns(id: number): Promise<AutomationRun[]> {
+  const data = await request<{ runs: AutomationRun[] }>(`/automations/${id}/runs`);
+  return data.runs ?? [];
 }
