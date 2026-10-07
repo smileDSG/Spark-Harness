@@ -305,9 +305,16 @@ def _default_run_fn(owner: str, prompt: str, name: str) -> dict[str, Any]:
     import tracer
     import main as _main
 
-    session_id = f"auto-{name}"
-    if not session_store.session_exists(session_id, owner=owner):
-        session_id = session_store.create_session(title=f"自动化：{name}", owner=owner)
+    # 会话复用：按标题找回这条自动化的既有会话（create_session 生成的是新 id,
+    # 不能当确定性键用——否则每次执行都新建会话,列表被刷屏）。
+    title = f"自动化：{name}"
+    session_id = ""
+    for item in session_store.list_sessions(limit=50, owner=owner):
+        if item.get("title") == title:
+            session_id = item["id"]
+            break
+    if not session_id:
+        session_id = session_store.create_session(title=title, owner=owner)
     user = {"id": 1, "username": owner}
     history = session_store.load_history(session_id, include_ids=True)
     with _tools.use_work_dir(_main._user_work_root(user)):
