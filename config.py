@@ -67,6 +67,29 @@ NOTES_ROOT = _get("NOTES_ROOT", "notes")
 RAG_ROOT = _get("RAG_ROOT", NOTES_ROOT)
 RAG_DB_PATH = _get("RAG_DB_PATH", "data/rag.db")
 
+# RAG 打分器：bm25（默认，真实 TF + IDF + 长度归一）/ legacy（Wave 5-6 覆盖率公式）。
+# 出问题时把 .env 的 RAG_SCORER 改成 legacy 即回到改造前的行为，不用回滚代码。
+RAG_SCORER = _get("RAG_SCORER", "bm25").strip().lower()
+
+# RAG 索引刷新：进程内首次检索必同步一次，之后距上次同步超过这个秒数才再同步。
+# 旧判据是"库里没文档才同步"，结果索引建好就永不刷新，把后来加的排除规则架空了。
+RAG_SYNC_TTL_SECONDS = int(_get("RAG_SYNC_TTL_SECONDS", "300"))
+
+# RAG 拒答门：top1 的**置信度**（该块覆盖了 query 多少 IDF 质量，0~1）低于它就
+# 当作"库里没有"，让工具回拒答文案而不是让模型硬编。
+# 用置信度而不是分数：BM25 分数随语料规模漂移，绝对阈值会把小笔记库的正确答案全拒掉
+# （实测 2 块库里正确命中 top1 仅 4.08，279 块库里同判据是 30+）。
+# 标定入口：`python eval_rag_retrieval.py --gate`（正例=开发集，负例=rag_eval_negatives）。
+# 置 0.0 = 关闭门控（回到"只要有命中就往 prompt 里塞"的旧行为）。
+#
+# 0.062 是 2026-10-12 标定值（bm25 打分，29 篇语料，`python eval_rag_retrieval.py --gate`）：
+#   正例 50 条 top1 置信度  min 0.037 / p25 0.167 / 中位 0.247
+#   负例 22 条             off_domain max 0.155；near_miss 中位 0.128、max 0.198
+#   预算取"可答正例(检索 top5 内有 gold)被误拒 ≤5%" → 0.062，
+#   此时拒答 31.8% 的负例、误拒可答正例 4.3%。
+# 想更激进地挡幻觉可以往上抬，代价按这条曲线走：0.09 → 拒答 40.9% / 误拒 10.6%。
+RAG_GATE = float(_get("RAG_GATE", "0.062"))
+
 # 访问根：手机端可浏览/读/下载/上传的范围，支持配置多个（英文逗号分隔）。
 # 例：ACCESS_ROOT=C:/,D:/,E:/  或  ACCESS_ROOT=~/work,E:/
 # 支持绝对路径或 home 简写（如 ~/）。留空 = 不启用全盘访问，访问根退回笔记根，行为与旧版一致。

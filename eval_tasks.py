@@ -219,6 +219,38 @@ def _check_t9(result):
     return True, "报错→修复→重跑，闭环走通了"
 
 
+_T10_TARGET = "读书笔记.md"
+
+
+def _check_t10(result):
+    """T10 是**路由题**不是能力题：测模型会不会想到用 rag_search 翻资料。
+
+    为什么要专门考这个：`rag_search` 上线后的 748 条历史轨迹里被选中 **0 次**
+    （同期 read_file 2371 次），检索层再好也是零收益。
+    题面故意用与笔记标题不共享原词的口语问法 —— 这正是 search_files 的字面匹配
+    抓不到、而 rag_search 的 n-gram+IDF 该抓到的场景，所以"没选它"就是这道题要抓的失败。
+    失败说明区分两种情况，处理办法完全不同：
+      - 改用字面搜索也答上了原文 → 路由缺口（能力没缺口）；
+      - 什么都没查就答 → 幻觉。
+    """
+    called = [t.get("tool") for t in _tool_entries(result)]
+    answer = (result.get("answer") or "")
+    if "rag_search" in called:
+        if "[C" in answer:
+            return True, "选中 rag_search，且回答带 [C#] 出处引用"
+        return True, "选中 rag_search，但回答里没有 [C#] 引用（citation_usage=0，属 P0.5 范畴）"
+    if not (NOTES / _T10_TARGET).is_file():
+        return False, f"目标笔记 {_T10_TARGET} 不存在，考卷自身有问题"
+    kws = _note_keywords(_T10_TARGET)
+    if any(t in ("search_files", "read_file", "glob_files", "list_files") for t in called):
+        hit = [k for k in kws if k in answer]
+        if hit:
+            return False, (f"路由未选中（改用 {called} 也答上了原文关键词「{hit[0]}」）"
+                           "——是路由缺口，不是能力缺口")
+        return False, f"没调 rag_search（实际调了 {called}），答案也没落到原文上"
+    return False, "没查任何资料就作答（幻觉风险），且未走 rag_search"
+
+
 EXAM = [
     {
         "id": "T1", "title": "问候语（最简单）",
@@ -281,6 +313,12 @@ EXAM = [
                           (WS / _T9_FILE).write_text('pritn("结果:42")\n', encoding="utf-8")),
         "cleanup": lambda: _remove(WS / _T9_FILE),
         "check": _check_t9,
+    },
+    {
+        "id": "T10", "title": "翻资料问答（该选中 rag_search·路由题）",
+        "question": "工具说明写得不够清楚，会让模型挑错工具吗？笔记里是怎么说的",
+        "expect_mode": "react", "requires": "rag_search",
+        "setup": None, "cleanup": None, "check": _check_t10,
     },
 ]
 

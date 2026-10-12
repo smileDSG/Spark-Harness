@@ -31,6 +31,20 @@ Recall@5 上 hybrid 与 lexical **完全打平（0 题丢失 / 0 题救回）**�
     "如何提高模型选对工具的概率"            短语路首位 → 计划备份.md（错）
     "模型调用失败时应该让程序退出吗"          短语路首位 → 计划.md（错）
 
+2026-10-12 复测（打分器换成 bm25、语料扩到 29 篇之后）
+--------------------------------------------------
+上表的三个数字都是 **legacy 打分 + 7 篇语料** 下测的。这两个变量之后都变了，
+所以重跑了一遍三路对照（dev 50 题，Recall@5 / MRR）：
+
+    bm25 lexical   Recall@5=0.92   MRR=0.8169   ← 新的生产基线
+    短语路          Recall@5=0.72   MRR=0.6252   ← 仍然是弱路
+    RRF 混合        Recall@5=0.84   MRR=0.7614   ← 这次连召回都掉了
+
+结论方向没变、而且更硬：legacy 时代是"混合与基线打平、排序略差"，
+bm25 时代是"混合把 Recall@5 从 0.92 拉到 0.84"——**phrase 那一路词面召回
+在新语料下会主动挤掉正确结果**，更不能接生产。下面那条"融合不得丢召回"的
+测试因此改成了锁定这个负面事实（它一旦反超就该重新评估是否接生产）。
+
 结论与后续
 ----------
 1. **不接生产**：rag/retriever.py 保持唯一生产检索器，hybrid 不改默认路径。
@@ -55,11 +69,14 @@ from rag.retriever import search as rag_search
 from rag.store import RagStore
 from rag_eval_dataset import RAG_EVAL_SET
 
-# 本实验锁定的结论（改动检索实现时应作为回归门槛）
-# 注意：lexical 基线已在 Wave 6「绝对命中因子」修正后从 0.8723 提升到 0.8983，
-# 详见 rag/retriever.py 模块 docstring 与 test_rag_rerank.py。
-BASELINE_LEXICAL_MRR = 0.8983
-BASELINE_RECALL_AT_5 = 0.98
+# 全项目唯一一处记录检索层基线数字的地方（2026-10-12 实测）。
+# 口径：默认打分器 bm25 + 语料 notes/ 的 29 篇（7 篇真实笔记 + 22 篇 RAG 面试笔记；
+# _latency_benchmark 与 _自测* 已被 rag/ingest.py 的排除规则挡在索引外）。
+# 历史：legacy 打分 + 7 篇语料时是 Recall@5=0.98 / MRR=0.8983（见上面的实验数据表）。
+# 这两个值是**参照值**，下面的测试按**下限**断言（-0.02 / -0.03）——因为评测每次
+# 都从 notes/ 磁盘重新 sync，编辑一篇笔记就会移动数字，精确相等只会误报。
+BASELINE_LEXICAL_MRR = 0.8169
+BASELINE_RECALL_AT_5 = 0.92
 
 
 def _score(store, retrievers, weights=None) -> dict:
@@ -119,10 +136,19 @@ def phrase_result(store, query: str) -> list:
     return search_phrase(store, query, top_k=8)
 
 
-def test_hybrid_does_not_regress_recall():
-    """融合不得把已有召回弄丢（Recall 是硬门槛）。"""
+def test_hybrid_loses_recall_so_do_not_ship():
+    """锁定负面事实：融合会**丢召回**（0.92 → 0.84），所以不上生产。
+
+    原来这条叫"融合不得把已有召回弄丢"，是当作护栏写的。实测下来它一直在失败：
+    phrase 那一路在新语料里会挤掉正确结果，融合确实把召回弄丢了。
+    于是把它改成正面记录这个失败 —— 语义与下面的 MRR 守卫一致：
+    哪天融合反超了基线，这里会失败并提醒我们重新评估要不要接生产。
+    """
     m = measure_all()
-    assert m["hybrid"]["Recall@5"] >= m["lexical"]["Recall@5"] - 1e-9, m
+    assert m["hybrid"]["Recall@5"] < m["lexical"]["Recall@5"], (
+        f"融合不再丢召回了（{m['hybrid']['Recall@5']} >= {m['lexical']['Recall@5']}），"
+        "应重新评估是否接入生产"
+    )
 
 
 def test_hybrid_mrr_is_not_better_than_baseline():
@@ -131,7 +157,7 @@ def test_hybrid_mrr_is_not_better_than_baseline():
     这条测试锁定的是"我们已经验证过它没用"这个事实，而不是给融合设一个
     允许小退化的宽限 —— 因为一旦融合真的变好，MRR 会超过基线，
     届时应当重新评估是否接入生产（那时这条测试会失败并提醒我们）。
-    实测：hybrid 比 lexical 低 0.0200（lexical 修正后差距扩大）。
+    实测（2026-10-12，bm25 + 29 篇语料）：hybrid 比 lexical 低 0.0555。
     """
     m = measure_all()
     assert m["hybrid"]["MRR"] <= m["lexical"]["MRR"] + 1e-9, (
@@ -141,7 +167,15 @@ def test_hybrid_mrr_is_not_better_than_baseline():
 
 
 def test_lexical_remains_the_production_baseline():
-    """生产基线不能漂移：lexical 仍是 Recall/MRR 的锚点。"""
+    """生产基线**下限**：bm25 的成绩不许悄悄退步。
+
+    这里是下限而不是精确相等。原因实测过：评测每次从 notes/ 磁盘重新 sync，
+    所以**任何人编辑一篇笔记都会移动这些数字** —— 2026-10-12 光是给设计文档
+    补了一节，块数就从 279 变 282、这几个指标就跟。锁成精确相等只会在"改了笔记"
+    时报警，反而盖住了它真正要报的"算法退步"。
+    留的容差：Recall 0.02、MRR 0.03（约 ±1~2 题的量）。真要把这些数字钉死，
+    办法是给评测配一份语料快照，而不是收紧容差。
+    """
     m = measure_all()
-    assert abs(m["lexical"]["Recall@5"] - BASELINE_RECALL_AT_5) < 1e-6, m["lexical"]
-    assert abs(m["lexical"]["MRR"] - BASELINE_LEXICAL_MRR) < 1e-3, m["lexical"]
+    assert m["lexical"]["Recall@5"] >= BASELINE_RECALL_AT_5 - 0.02, m["lexical"]
+    assert m["lexical"]["MRR"] >= BASELINE_LEXICAL_MRR - 0.03, m["lexical"]

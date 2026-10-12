@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import time
 from pathlib import Path
 
 import config
@@ -23,14 +24,24 @@ from .store import RagStore
 
 class RetrievalService:
     def __init__(self, root: str | None = None, db_path: str | None = None):
+        # 配置里 RAG_ROOT / RAG_DB_PATH 是相对路径，基准必须是项目根而不是进程 cwd：
+        # ensure_index 现在每次进程首检都会 sync，若从别的目录启动，它会在那个目录下
+        # 新建一份空索引并当成"生产库"来同步 —— 静默分裂出第二个知识库。
+        project = Path(__file__).resolve().parent.parent
         self.root = Path(root or config.RAG_ROOT)
-        self.db_path = db_path or config.RAG_DB_PATH
+        if not self.root.is_absolute():
+            self.root = project / self.root
+        self.db_path = str(db_path or config.RAG_DB_PATH)
+        if not Path(self.db_path).is_absolute():
+            self.db_path = str(project / self.db_path)
         self._store: RagStore | None = None
         self._synced_once = False
+        self._last_sync_at = 0.0
         # Wave 5：保存检索轨迹，供 agent_loop 发结构化 rag_retrieved / citation_emitted 事件。
         self._last_query: str | None = None
         self._last_hits: list = []
-        self._retrieval_log: list = []  # 本次进程内按调用顺序累积 (query, hits)
+        self._last_citations: list = []
+        self._retrieval_log: list = []  # 本次进程内按调用顺序累积 (query, hits, citations)
 
     @property
     def store(self) -> RagStore:
@@ -47,26 +58,49 @@ class RetrievalService:
             self._store = None
 
     def ensure_index(self) -> None:
-        """首次检索时若索引为空，自动同步一次（让工具开箱即用）。"""
-        if not self._synced_once:
-            if self.store.document_count() == 0:
-                self.sync()
-            self._synced_once = True
+        """进程内首次检索同步一次，之后每 `RAG_SYNC_TTL_SECONDS` 秒最多再同步一次。
 
-    def search(self, query: str, *, top_k: int = 8) -> list[SearchHit]:
+        旧判据是"库里没文档才同步"，等于索引一旦建好就永不刷新：实测生产那份
+        data/rag.db 停在 2026-10-03 的状态，把 Wave 6 之后才加的排除规则完全架空了
+        （16 条测试残留留在索引里挤占 top 名额）。
+        同步失败（笔记本被其它进程占用等文件层错误）不打断检索，退回现有索引继续查。
+        """
+        now = time.monotonic()
+        if self._synced_once and (now - self._last_sync_at) < config.RAG_SYNC_TTL_SECONDS:
+            return
+        try:
+            self.sync()
+        except OSError:
+            pass
+        self._synced_once = True
+        self._last_sync_at = now
+
+    def search(self, query: str, *, top_k: int = 6) -> list[SearchHit]:
+        # top_k 默认 6：Context Precision 网格实测（设计文档 §9.7）排名 6 名之后
+        # 已饱和——8 与 12 重合、4 会把个别题的 gold 挤出上下文，6 是无代价点。
         self.ensure_index()
         return _search(self.store, query, top_k=top_k)
 
     def build_context(
-        self, query: str, *, top_k: int = 8, max_chars: int = 3000
+        self, query: str, *, top_k: int = 6, max_chars: int = 3000,
+        gate: float | None = None,
     ) -> dict | None:
         hits = self.search(query, top_k=top_k)
-        if not hits:
+        # 拒答门：只看 top1 的**置信度**（query IDF 质量的覆盖率），不看 score。
+        # 为什么不用 score：BM25 分数随语料规模漂移 —— 实测 2 块的小库里
+        # 正确命中的 top1 只有 4.08，而 279 块的库里同样的判断是 30+，
+        # 绝对阈值会让小笔记库把正确答案全判成"库里没有"。
+        # 逐块筛也会误伤"弱相关但唯一可用"的块，所以判整体可信度。
+        threshold = config.RAG_GATE if gate is None else gate
+        if not hits or hits[0].confidence < threshold:
             return None
+        packed, citations, picked = _build_context(hits, max_chars=max_chars)
         self._last_query = query
         self._last_hits = hits
-        self._retrieval_log.append((query, hits))
-        packed, citations, picked = _build_context(hits, max_chars=max_chars)
+        self._last_citations = citations
+        # 三元组里带上 citations：回答里的 [C#] 编号只有靠它才能反查到具体素材，
+        # 引用对齐审计（citation_grounding.audit）依赖这条链路。
+        self._retrieval_log.append((query, hits, citations))
         # 返回引擎自己的结构（rag.models.Citation / SearchHit）。
         # 转成 schemas.retrieval.ContextPack 的契约在 Wave 5 的 API 边界做，保持引擎无 pydantic 依赖。
         return {
@@ -77,14 +111,17 @@ class RetrievalService:
 
     @property
     def retrieval_log(self) -> list:
-        """本次运行累积的 (query, hits) 列表（agent_loop 用它发 citation_emitted）。"""
+        """本次运行累积的 (query, hits, citations) 列表。
+
+        agent_loop 用它发 citation_emitted，并交给 citation_grounding.audit 做引用对齐。
+        """
         return self._retrieval_log
 
     def last_retrieval(self) -> tuple | None:
-        """返回最近一次 build_context 的 (query, hits)；没有则返回 None。"""
+        """返回最近一次 build_context 的 (query, hits, citations)；没有则返回 None。"""
         if self._last_query is None:
             return None
-        return self._last_query, self._last_hits
+        return self._last_query, self._last_hits, self._last_citations
 
     def reset_retrieval_log(self) -> None:
         """清空本次运行的检索累积（在 run() 开始时调用，避免跨请求污染）。"""

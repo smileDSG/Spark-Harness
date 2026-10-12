@@ -235,6 +235,123 @@ def print_scorecard(result: dict) -> None:
             print(f"    {label:<12} Recall@{k}={m[f'Recall@{k}']}  MRR={m['MRR']}")
 
 
+# ---------- 拒答门标定（P0b：正例最高分 vs 负例最高分） ----------
+
+
+def _dist(values: list[float]) -> dict:
+    """一组分数的分位数概览（纯标准库，够用即可）。"""
+    if not values:
+        return {}
+    vs = sorted(values)
+
+    def pct(p: float) -> float:
+        idx = min(len(vs) - 1, max(0, int(round(p * (len(vs) - 1)))))
+        return round(vs[idx], 3)
+
+    return {"min": pct(0), "p25": pct(0.25), "p50": pct(0.5),
+            "p75": pct(0.75), "p90": pct(0.9), "max": pct(1.0)}
+
+
+def evaluate_gating(root=None, *, top_k: int = 8, k: int = 5,
+                    false_reject_budget: float = 0.05) -> dict:
+    """标定"检索不够可信就拒答"的分数阈值。
+
+    判据是每条 query 的 **top1 置信度**（该块覆盖了 query 多少 IDF 质量，0~1）。
+    不用原始分数：BM25 分数随语料规模漂移，绝对阈值会把小库的正确答案全拒掉。
+    逐块筛也不对 —— 门控要回答的是"这次检索整体可不可信"（笔记 17 同样看最高分）。
+
+    正例取开发集 —— 阈值是调参产物，按仓库治理口径不许碰留出集；
+    负例取 rag_eval_negatives.NEG_SET（其中 near_miss 才是门控真正要挡的）。
+    """
+    from rag_eval_negatives import NEG_SET
+
+    root = Path(root or config.RAG_ROOT)
+    with tempfile.TemporaryDirectory(prefix="rag-gate-") as folder:
+        store = RagStore(Path(folder) / "gate.db")
+        try:
+            sync(root, store)
+
+            def top1(dataset):
+                out = []
+                for item in dataset:
+                    hits = rag_search(store, item["q"], top_k=top_k)
+                    out.append(round(hits[0].confidence, 6) if hits else 0.0)
+                return out
+
+            neg_all = top1(NEG_SET)
+            neg_by_kind = {
+                kind: [s for s, it in zip(neg_all, NEG_SET) if it["kind"] == kind]
+                for kind in ("off_domain", "near_miss")
+            }
+            # 正例除了置信度还要带"检索本来有没有命中 gold"：
+            # 门控误拒一道本来就没检索到的题是好事（省得模型硬编），
+            # 误拒一道本来答得出来的题才是代价。所以预算只能加在后者上。
+            pos, pos_answerable = [], []
+            for item in RAG_EVAL_SET:
+                hits = rag_search(store, item["q"], top_k=top_k)
+                conf = round(hits[0].confidence, 6) if hits else 0.0
+                gold = set(item["gold"])
+                got = bool({h.document.replace("\\", "/") for h in hits[:k]} & gold)
+                pos.append(conf)
+                pos_answerable.append((conf, got))
+        finally:
+            store.close()
+
+    answerable = [c for c, got in pos_answerable if got]
+    grid, chosen = [], 0.0
+    for t in sorted(set([0.0] + pos + neg_all)):
+        refused = sum(1 for s in neg_all if s < t) / len(neg_all)
+        fr_all = sum(1 for s in pos if s < t) / len(pos)
+        fr_hit = (sum(1 for s in answerable if s < t) / len(answerable)) if answerable else 0.0
+        grid.append({"阈值": round(t, 4), "拒答率": round(refused, 4),
+                     "误拒率(可答)": round(fr_hit, 4), "误拒率(全部)": round(fr_all, 4)})
+        # 候选阈值升序扫描：把满足"可答样本误拒预算"的最大那个留在 chosen 上
+        if fr_hit <= false_reject_budget:
+            chosen = t
+
+    return {
+        "正例数": len(pos), "负例数": len(neg_all),
+        "可答正例数": len(answerable),
+        "正例top1分布": _dist(pos),
+        "负例top1分布": {k: _dist(v) for k, v in neg_by_kind.items()},
+        "误拒预算": false_reject_budget,
+        "建议阈值": round(chosen, 4),
+        "该阈值拒答率": round(sum(1 for s in neg_all if s < chosen) / len(neg_all), 4),
+        "该阈值误拒率(可答)": (round(sum(1 for s in answerable if s < chosen) / len(answerable), 4)
+                        if answerable else 0.0),
+        "该阈值误拒率(全部)": round(sum(1 for s in pos if s < chosen) / len(pos), 4),
+        "网格": grid,
+    }
+
+
+def print_gate(result: dict) -> None:
+    print("\n" + "=" * 56)
+    print("RAG 拒答门标定")
+    print("=" * 56)
+    print(f"  正例 {result['正例数']} 条 top1 置信度分布：{result['正例top1分布']}")
+    for kind, dist in result["负例top1分布"].items():
+        print(f"  负例[{kind}] 分布：{dist}")
+    print(f"  负例合计 {result['负例数']} 条")
+    print("-" * 56)
+    print(f"  可答正例（检索 top5 内有 gold）{result['可答正例数']} 条")
+    print("-" * 56)
+    print(f"  误拒预算(只算可答正例) ≤{result['误拒预算']} → 建议阈值 {result['建议阈值']}")
+    print(f"    此时：拒答率 {result['该阈值拒答率']}、"
+          f"误拒率(可答) {result['该阈值误拒率(可答)']}、"
+          f"误拒率(全部) {result['该阈值误拒率(全部)']}")
+    print("  阈值网格（只列关键拐点）：")
+    prev = None
+    for row in result["网格"]:
+        if prev and abs(row["拒答率"] - prev["拒答率"]) < 0.02 and \
+                abs(row["误拒率(可答)"] - prev["误拒率(可答)"]) < 0.02:
+            continue
+        print(f"    阈值 {row['阈值']:>7}  拒答 {row['拒答率']:<7} "
+              f"误拒(可答) {row['误拒率(可答)']:<7} 误拒(全部) {row['误拒率(全部)']}")
+        prev = row
+    print("  注意：这里比的是 top1 置信度（0~1，与语料规模无关）；"
+          "沿用旧的原始分数阈值（如 11.0）没有意义，必须重新标定。")
+
+
 # ---------- 自检：不建索引，验证指标计算本身 ----------
 
 
@@ -299,9 +416,14 @@ def main() -> int:
         help="跑留出集（最终选型用；调参阶段禁止使用）",
     )
     parser.add_argument("--self-test", action="store_true", help="只验证指标计算，不建索引")
+    parser.add_argument("--gate", action="store_true",
+                        help="标定拒答门：正例与负例的 top1 分数分布 + 阈值网格")
     args = parser.parse_args()
     if args.self_test:
         return 1 if self_test() else 0
+    if args.gate:
+        print_gate(evaluate_gating())
+        return 0
     result = evaluate(k=args.k, use_holdout=args.holdout)
     if args.holdout:
         print("\n[留出集] 以下数字是最终选型依据，不是调参依据。")

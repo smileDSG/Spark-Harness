@@ -12,6 +12,7 @@ from __future__ import annotations
 
 import sqlite3
 import time
+from collections.abc import Iterable
 from pathlib import Path
 
 from .models import Chunk, Document, tokenize
@@ -39,6 +40,7 @@ CREATE TABLE IF NOT EXISTS chunks (
   start_line INTEGER NOT NULL,
   end_line INTEGER NOT NULL,
   content TEXT NOT NULL,
+  token_count INTEGER NOT NULL DEFAULT 0,
   FOREIGN KEY(document_id) REFERENCES documents(id)
 );
 CREATE TABLE IF NOT EXISTS chunk_terms (
@@ -67,7 +69,20 @@ class RagStore:
 
     def _ensure_schema(self) -> None:
         self._conn.executescript(_SCHEMA)
+        self._migrate()
         self._conn.commit()
+
+    def _migrate(self) -> None:
+        """给老库补上新列。CREATE TABLE IF NOT EXISTS 不会改已存在的表。
+
+        生产库里那份 rag.db 建得比本次改造早，没有 token_count；
+        不补列的话 BM25 的长度归一会静默退化成"所有块等长"。
+        """
+        cols = {r["name"] for r in self._conn.execute("PRAGMA table_info(chunks)")}
+        if "token_count" not in cols:
+            self._conn.execute(
+                "ALTER TABLE chunks ADD COLUMN token_count INTEGER NOT NULL DEFAULT 0"
+            )
 
     # ---------- documents ----------
 
@@ -112,13 +127,15 @@ class RagStore:
         """替换某文档的全部 chunk（先删后插，保证旧 chunk 与旧 term 不残留）。"""
         self._delete_chunks_for(doc_id)
         for c in chunks:
+            toks = tokenize(c.content).term_frequency()
             cur = self._conn.execute(
-                """INSERT INTO chunks(document_id, ordinal, heading, start_line, end_line, content)
-                   VALUES(?,?,?,?,?,?)""",
-                (doc_id, c.ordinal, c.heading, c.start_line, c.end_line, c.content),
+                """INSERT INTO chunks(document_id, ordinal, heading, start_line, end_line,
+                                      content, token_count)
+                   VALUES(?,?,?,?,?,?,?)""",
+                (doc_id, c.ordinal, c.heading, c.start_line, c.end_line, c.content,
+                 sum(toks.values())),
             )
             cid = cur.lastrowid
-            toks = tokenize(c.content).term_frequency()
             if toks:
                 self._conn.executemany(
                     "INSERT OR IGNORE INTO chunk_terms(chunk_id, term, frequency) VALUES(?,?,?)",
@@ -155,6 +172,51 @@ class RagStore:
         for r in rows:
             out.setdefault(r["chunk_id"], []).append(r["term"])
         return out
+
+    def chunk_count(self) -> int:
+        """参与打分的全块数（BM25 的 N）。删掉的文档其 chunk 已随之移除。"""
+        return self._conn.execute("SELECT COUNT(*) FROM chunks").fetchone()[0]
+
+    def term_doc_freq(self, terms: Iterable[str]) -> dict[str, int]:
+        """给定 term，返回每个 term 落在多少个 chunk 里（df，算 IDF 用）。
+
+        只查这次 query 命中的 term，不缓存全库 df：索引增量后缓存会静默变脏，
+        而当前量级下一次 IN(...)+GROUP BY 比维护缓存更便宜。
+        """
+        term_list = list(terms)
+        if not term_list:
+            return {}
+        placeholders = ",".join("?" * len(term_list))
+        rows = self._conn.execute(
+            f"SELECT term, COUNT(DISTINCT chunk_id) FROM chunk_terms "
+            f"WHERE term IN ({placeholders}) GROUP BY term",
+            term_list,
+        ).fetchall()
+        return {r[0]: r[1] for r in rows}
+
+    def chunk_term_freq(self, chunk_ids: Iterable[int]) -> dict[int, dict[str, int]]:
+        """一次取回若干 chunk 的真实词频（BM25 的 TF），避免逐块查询。"""
+        id_list = list(chunk_ids)
+        if not id_list:
+            return {}
+        placeholders = ",".join("?" * len(id_list))
+        rows = self._conn.execute(
+            f"SELECT chunk_id, term, frequency FROM chunk_terms "
+            f"WHERE chunk_id IN ({placeholders})",
+            id_list,
+        ).fetchall()
+        out: dict[int, dict[str, int]] = {}
+        for r in rows:
+            out.setdefault(r["chunk_id"], {})[r["term"]] = r["frequency"]
+        return out
+
+    def token_length_stats(self) -> tuple[dict[int, int], float]:
+        """每个 chunk 的分词长度（token_count）+ 全库平均长度。"""
+        rows = self._conn.execute("SELECT id, token_count FROM chunks").fetchall()
+        lengths = {r["id"]: int(r["token_count"] or 0) for r in rows}
+        n = len(lengths)
+        avg = (sum(lengths.values()) / n) if n else 0.0
+        return lengths, (avg if avg > 0 else 1.0)
 
     # ---------- 事务 ----------
 

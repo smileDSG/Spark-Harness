@@ -10,6 +10,7 @@
 from __future__ import annotations
 
 import re
+from collections import Counter
 from dataclasses import dataclass, field
 
 # 词面：连续 ASCII 字母/数字算一个"词"；中文按字符 2~3 元切。
@@ -20,10 +21,16 @@ _CJK_OR_DIGIT = re.compile(r"[\u4e00-\u9fff0-9]")
 
 @dataclass
 class Tokenization:
-    """一次分词的产物：词面集合 + n-gram 集合（均去重）。"""
+    """一次分词的产物：词面/ n-gram 的去重集合 + 各自的真实出现次数。
+
+    集合用于命中判断与覆盖率；计数落库成真实 TF，
+    这样打分才做得出"词频饱和 + 长度归一"那套 BM25。
+    """
 
     words: set[str] = field(default_factory=set)
     ngrams: set[str] = field(default_factory=set)
+    word_counts: Counter = field(default_factory=Counter)
+    ngram_counts: Counter = field(default_factory=Counter)
 
     @property
     def terms(self) -> set[str]:
@@ -31,8 +38,10 @@ class Tokenization:
         return {f"w:{w}" for w in self.words} | {f"g:{g}" for g in self.ngrams}
 
     def term_frequency(self) -> dict[str, int]:
-        """落库用的 term -> 词频（这里词频都是 1，保留结构以便将来加权）。"""
-        return {t: 1 for t in self.terms}
+        """落库用的 term -> 真实出现次数（此前恒为 1，BM25 需要真值）。"""
+        freq: dict[str, int] = {f"w:{w}": c for w, c in self.word_counts.items()}
+        freq.update({f"g:{g}": c for g, c in self.ngram_counts.items()})
+        return freq
 
 
 def _normalize(text: str) -> str:
@@ -45,7 +54,8 @@ def tokenize(text: str) -> Tokenization:
 
     - 词面：连续 [a-z0-9] 且长度 >= 2 的片段；
     - n-gram：长度 2~3、且至少含一个中文或数字的字符窗口。
-    两者都进 term 集合，检索时再用前缀拆分算不同覆盖率。
+    两者都进 term 集合，检索时再用前缀拆分算不同覆盖率；
+    同时各自累计出现次数，供落库成真实 TF。
     """
     t = _normalize(text)
     result = Tokenization()
@@ -54,6 +64,7 @@ def tokenize(text: str) -> Tokenization:
     for w in _WORD_RE.findall(t):
         if len(w) >= 2:
             result.words.add(w)
+            result.word_counts[w] += 1
 
     # n-gram（中文为主）
     n = len(t)
@@ -64,6 +75,7 @@ def tokenize(text: str) -> Tokenization:
             gram = t[i : i + k]
             if _CJK_OR_DIGIT.search(gram):
                 result.ngrams.add(gram)
+                result.ngram_counts[gram] += 1
 
     return result
 
@@ -104,6 +116,10 @@ class SearchHit:
     end_line: int = 1
     score: float = 0.0
     section: str = ""           # 所在标题
+    # 查询信息覆盖率 ∈[0,1]：最好这块吃掉了 query 多少 IDF 质量。
+    # 拒答门用它而不是 score —— BM25 的 score 随语料规模漂移（小库 IDF 塌向 0），
+    # 绝对阈值会让"两块小笔记"这类库直接全部判成"库里没有"。
+    confidence: float = 0.0
 
 
 @dataclass

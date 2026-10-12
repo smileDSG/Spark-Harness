@@ -460,21 +460,24 @@ def tool_search_files(keyword, max_results=10, dir="", regex=False):
     return result
 
 
-def tool_rag_search(query, max_results=8):
-    """在本地笔记知识库里做语义检索，返回带出处（文件名+行号）的片段。
+def tool_rag_search(query, max_results=6):
+    """在本地笔记知识库里做词面+n-gram 的 BM25 检索，返回带出处（文件名+行号）的片段。
 
-    与 search_files 的区别：search_files 是关键词字面扫描；rag_search 走索引，
-    能命中"同义/近义"的中文短问句，并给每个片段标 [C#] 出处便于引用。
+    与 search_files 的区别：search_files 是逐行字面扫描（必须原词命中）；
+    rag_search 走索引并按 IDF×词频×长度归一打分，同义改写的中文短问句更容易召回，
+    且每个片段标 [C#] 出处便于引用。注意它是词法检索，不是语义向量检索：
+    与笔记完全不共享字面的问法会搜不到。
     """
     if query is None or not str(query).strip():
         raise ToolError("缺少 query 参数：请描述你想找的内容，例如 怎么插入图片。")
     try:
         top_k = int(max_results)
     except (TypeError, ValueError):
-        top_k = 8
+        top_k = 6
     result = rag.get_default_service().build_context(str(query), top_k=top_k, max_chars=3000)
     if not result:
-        return "没有在笔记库里找到相关内容（已尝试语义检索）。可以换个说法，或用 search_files 按关键词搜索。"
+        return ("没有在笔记库里找到足以支撑回答的内容（已按 BM25 词面检索并做了可信度判断，"
+                "低于阈值的命中不予采用）。可以换个更接近笔记用词的说法，或用 search_files 按关键词搜索。")
     return result["packed"]
 
 
@@ -731,15 +734,19 @@ REGISTRY = {
         "spec": {
             "name": "rag_search",
             "description": (
-                "在本地笔记知识库里做语义检索，返回带出处（文件名+行号）的片段。"
-                "当用户问「某件事笔记里怎么写的」「有没有讲过 XX」这类需要翻资料的问题时使用。"
-                "普通闲聊不要用。"
+                # 「什么时候用」必须写在首句：TOOL_SPEC_SLIM=true 时宿主只取描述的第一句
+                # （Phase 104 为省 token 定的默认）。原来把使用时机放在第二句，精简后模型
+                # 只看到"做 BM25 词面检索"，与 search_files 无从区分——实测 434 条运行轨迹里
+                # 这个工具被选中 0 次，而 read_file 被选了 2371 次。
+                "要翻笔记找答案时先用它：按问题在本地笔记库里做 BM25 检索，"
+                "返回带出处（文件名+行号）的片段。"
+                "适合「这件事笔记里怎么写的」「有没有讲过 XX」这类提问；普通闲聊不要用。"
             ),
             "parameters": {
                 "query": {"type": "string",
                           "description": "要找的内容描述（必填），例如 怎么插入图片"},
                 "max_results": {"type": "integer",
-                                "description": "最多返回几条（选填），默认 8"},
+                                "description": "最多返回几条（选填），默认 6"},
             },
             "required": ["query"],
         },

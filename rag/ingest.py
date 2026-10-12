@@ -24,7 +24,12 @@ DEFAULT_SUFFIXES = {".md", ".txt", ".py", ".json", ".csv", ".log"}
 # 「本项目还需要补哪个能力」就是被这批残留顶掉的（gold 根本不在 top8 候选集内）。
 # 这里按"文件名模式"排除，**不修改也不删除用户的文件**，只让索引不收它们。
 EXCLUDE_NAME_PREFIXES = ("_自测扫描_", "_自测编辑_", "_评测")
-EXCLUDE_DIR_NAMES = {".git", "node_modules", "__pycache__", ".pytest_cache", ".workbuddy"}
+# _latency_benchmark：延迟基准跑分留下的 fixture 与产物（187 个 .md，内容是
+# "策略 A：保留上下文。"这类合成文本），不是知识。实测排除它们对评测指标一位
+# 小数都不影响（与评测 query 词面不重叠），但会让索引白涨 193 个文档、
+# 并在用户真问"上次跑分多少"时把合成 fixture 当知识回灌。
+EXCLUDE_DIR_NAMES = {".git", "node_modules", "__pycache__", ".pytest_cache",
+                     ".workbuddy", "_latency_benchmark"}
 
 
 def is_excluded(path: Path, root: Path) -> bool:

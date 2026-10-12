@@ -54,6 +54,27 @@ def test_slim_respects_skill_narrowing():
     assert len(slim_g) == len(full_g)  # 收窄语义不受精简影响
 
 
+def test_slim_keeps_routing_cue_for_overlapping_tools():
+    """功能重叠的工具，精简后必须还能区分「什么时候该用哪个」。
+
+    实测教训（2026-10-12）：`rag_search` 上线后的 434 条运行轨迹里被选中 **0 次**，
+    同期 read_file 2371 次、search_files 30 次。原因之一是 TOOL_SPEC_SLIM 只取描述的
+    **第一句**，而 rag_search 把"什么时候用"写在第二句 —— 切掉之后它和 search_files 的
+    "在所有笔记里搜内容"几乎同义，端侧小模型无从判断该选哪个。
+    所以这里锁两件事：精简版里必须留着使用时机；且全量描述的首句就得包含它。
+    """
+    slim = {s["function"]["name"]: s["function"]["description"]
+            for s in tools.get_tool_specs(slim=True)}
+    assert "翻笔记" in slim["rag_search"], slim["rag_search"]
+    assert slim["rag_search"] != slim["search_files"]
+
+    full = next(s for s in tools.get_tool_specs(slim=False)
+                if s["function"]["name"] == "rag_search")["function"]["description"]
+    first_sentence = full.split("。")[0]
+    assert first_sentence in slim["rag_search"], (
+        f"使用时机不在首句，会被精简切掉：全量={full!r} 精简={slim['rag_search']!r}")
+
+
 def test_default_is_slim_after_evidence():
     """Phase 104 起 A/B 证据支持精简为默认:不带参即精简。"""
     default_specs = tools.get_tool_specs()

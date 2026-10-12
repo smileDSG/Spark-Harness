@@ -940,3 +940,37 @@
 - **排版：** 全表 155 处字号系统性放大（≈×1.1+1px），正文行距 1.8、段落间距加倍、会话列表加 padding；双端截图自检通过。
 - **修复：** 自动化执行按标题复用会话（原实现用拼 id 查询永远 miss，每次执行新建会话刷屏）；验证前后会话数不变。
 - **验证：** 9 项自动化测试 + 前端构建通过；桌面/移动截图。
+
+## 2026-10-12 Phase 106：RAG 检索层 BM25 化 + 索引治理与拒答门
+
+- **信号：** 往 `notes/` 放 22 篇 RAG 面试笔记后，dev Recall@5 从 0.98 掉到 0.82、9 项 RAG 测试变红。查下来是两个长期问题被同时揭穿：索引永不刷新（`ensure_index` 判据是"空库才同步"，生产库停在 10-03）+ 同一组绝对基线被抄在 4 个测试文件里，语料一变就全线误报。
+- **实现：** `rag/retriever.py` 换 BM25-lite（真实 TF 落库 + IDF + chunk 长度归一；`RAG_SCORER=legacy` 可整条路径回滚，`test_rag_rerank.py` 显式钉住 legacy 守回滚路）；`ensure_index` 改首检必同步 + TTL 300s；新增 `rag_admin.py`（status/sync/rebuild/probe，路径按项目根解析）；`EXCLUDE_DIR_NAMES` 增 `_latency_benchmark`（193 个跑分 fixture）；索引重建 23→29 篇、残留归 0。
+- **收益（同语料 A/B）：** dev Recall@5 0.82→0.92、MRR 0.6877→0.8169、hard MRR 0.5486→0.7843；holdout（只在选型门跑一次）Recall@5 0.3889→0.5556、MRR 0.2278→0.4352、hard Recall 0.1429→0.4286。
+- **负例集：** 新增 `rag_eval_negatives.py` 22 条（off_domain 10 / near_miss 12），每条带 `absent_terms`，`validate_negatives()` 会真的 grep 语料判失效——写的时候就抓出 2 条已失效的（语料里其实有"工时""集群"）。
+- **踩坑：** 拒答门最初按**绝对分数**标定（11.0）。实测 2 个 chunk 的小库里正确命中 top1 只有 4.08（小库 IDF 塌向 0），等于新建库的用户问什么都是"没找到"。改成尺度无关的 `SearchHit.confidence`（该块覆盖 query 多少 IDF 质量），生效值 0.062。
+- **待办：** 词法置信度是弱判据——0.062 只挡掉 32% 负例，抬到 0.155 能挡 77% 但误拒 21% 可答题；剩下的幻觉入口要靠 P0.5 的引用对齐（citation_grounded_rate）和提示层"只依据 external_content 作答"。RRF 在新语料下从"没收益"变成"会丢召回"（0.92→0.84），结论已锁进 `test_rag_hybrid.py`。
+
+## 2026-10-12 Phase 107：RAG 链路零调用的发现与工具说明书路由修复
+
+- **信号：** 做 P0.5（引用对齐指标）前查历史数据，发现 `data/assistant.db` 的 748 条 trace（09-14 ~ 10-08）里 **`rag_search` 被选中 0 次**，同期 read_file 3295 / search_files 77；三条独立旁证一致——`trace_events` 无任何 `rag_retrieved`/`citation_emitted`、1164 条 messages 里含 `[C` 的 0 条、含拒答文案的 0 条。即 Phase 93 上线的检索链路从未进过真实调用循环。
+- **根因（一条已修）：** `TOOL_SPEC_SLIM=true`（Phase 104 起的默认）只保留描述**第一句**，而 `rag_search` 把"什么时候用"写在第二句，切掉后与 `search_files` 的"在所有笔记里搜内容，返回文件和行号"几乎同义；`read_file` 的时机恰好在首句被完整保留 → 端侧小模型稳定选了另两个。
+- **修复：** 使用时机提到首句（"要翻笔记找答案时先用它：…"），并把过度声称的"语义检索"改回如实的"BM25 词面检索"。精简后说明书总长 2280 字符（Phase 104 记录 2281，未变大）。
+- **守卫：** 新增 `test_tools_spec.py::test_slim_keeps_routing_cue_for_overlapping_tools`——锁"精简版必须留有使用时机"且"全量描述首句必须就带它"。同类工具的可区分性第一次有了结构断言。
+- **排期影响：** Phase 106 的 P0/P1/P0b 优化的是一条零流量链路，指标提升真实但用户可观察变化为 0。顺序改为：先验工具选中率是否脱离 0（需真实模型跑，可计费，待批准）→ 有流量再做 P0.5 引用对齐 → 才谈 P2/P3/P4。
+- **教训：** 功能上线 ≠ 功能被用。该项目有 70 项 RAG 测试、50 题评测集、留出集与回归门，却没有一项覆盖"模型会不会选这个工具"。
+
+## 2026-10-12 Phase 108：P0.5 引用对齐审计 + 考卷加路由题（模型离线，先做不需要 GPU 的半件）
+
+- **信号：** 本地模型服务（127.0.0.1:8081）未监听，真跑要用户启动。于是先做 P0.5 里不依赖模型的那半，并把"模型上线后怎么验"的口子先开好。
+- **实现：** 新增 `citation_grounding.py`（纯标准库）——解析回答里的显式 `[C#]` 标记、取所在句、与被引块算 term 覆盖率，分 `grounded / unsupported / ambiguous / mentioned_only` 四态。`agent_loop._emit_citations` 弃用"来源被提及即算引用"的旧判据（那个 `citation_count` 没法用），改发带 `grounded` 标志的 `citation_emitted` + 一条 `citation_audit` 汇总；`rag/service.py` 的 `retrieval_log` 扩成 `(query, hits, citations)`，否则编号反查不到素材、审计无从对齐。
+- **考卷：** `eval_tasks.py` 加 **T10「翻资料问答（该选中 rag_search·路由题）」**——题面用与笔记标题不共享原词的口语问法（正是 `search_files` 字面匹配抓不到的形态），判卷看有没有真调 `rag_search`，并把失败区分成"改用字面搜索也答上了（路由缺口）"和"什么都没查就答（幻觉）"。考卷从 9 题变 10 题，`python eval_tasks.py` 自检通过。
+- **验证：** `test_citation_grounding.py` 12 项（含"举真出处说库里没有的数字"必须判 unsupported、"只提文件名"不得计入引用）；RAG 与工具相关套件合计 68 项通过。
+- **两处既有失败（已归因，非本次改动）：** ① `test_stream.py::test_emit_react_mode` 挂在 agent_loop.py:2456"最后一次工具调用返回失败，未能确认任务已完成"——该逻辑在 `git diff HEAD` 的未提交改动里（`test_agent_memory_e2e.py:130` 已断言它），而 test_stream 的假模型还返回早已不存在的 `read_note`；② `test_loop.py::test_state_machine_with_fake_model` 单独跑通过，跟在 test_stream 之后才失败——后者 `model_client.chat = fake_chat` 未 restore，属测试间全局污染。两个文件都不引用 rag。
+- **待办：** `GROUNDED_OVERLAP=0.25` 需真实流量复核；`top_k × max_chars` 的 Context Precision 网格可离线跑；`compute_metrics` 里"Recall@k"实为 Hit@K 的改名跨文件影响大（docs/obsidian 与多处测试用此名），留给用户决定。模型一起来就跑 T10 验选中率。
+
+## 2026-10-12 Phase 109：Context Precision 网格（P0.5 收尾的离线半件）
+
+- **新增 `eval_context_grid.py`**：`top_k ∈ {4,6,8,12} × max_chars ∈ {1500,3000,4500}` 十二格，dev 集 50 条纯 CPU 扫描；检索一次取最大 top_k 后各格复用前缀，明细落 `data/eval_reports/context_grid_*.json`。**口径修正**：Hit@5/MRR 算在**实际装进上下文的块**上——被预算裁掉的块模型看不见，等于不存在。
+- **四个结论**：① top_k 8→6 严格改进（Hit@5/MRR 分毫不丢，平均上下文少 427 字符，~33 条查询精度上升）；② top_k=4 有暗礁——两道题的 gold 被整个挤出上下文（MRR 0.167→0）；③ max_chars 1500 掉 hard 题、4500 纯稀释，3000 就对；④ top_k=12 与 8 重合，检索排名 6 名之后已饱和。
+- **留出集选型确认（一次性）**：(6,3000) vs (8,3000) 在 18 条 holdout 上 Hit@5/MRR 完全相同，字符更省精度更高。没用 holdout 选参数，dev 已无歧义。
+- **已应用（同日）**：`rag/service.py` 两处默认 `top_k` 8→6；`tool_rag_search` 的 `max_results` 默认/回退/spec 文案同步 6；`max_chars=3000` 不动；检索层默认 8 保持（那是评测口径）。设计文档新增 §9.7 记录全程；`rag_eval_negatives.py` 复跑通过。
