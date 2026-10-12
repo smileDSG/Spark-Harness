@@ -364,7 +364,7 @@ P0/P0.5/P1/P2/P3/P5 全部保持纯标准库、零模型依赖，合计约 5~6 �
 - `rag/service.py` 的 `retrieval_log` 扩成 `(query, hits, citations)`——不存编号就反查不到 `[C1]` 对应哪份素材，审计无从对齐。
 - `agent_loop._emit_citations` 改用审计器：每条引用发 `citation_emitted`（新增 `grounded`/`overlap` 字段，原有字段不变，`_wave5_signals` 与 `run_events` 兼容层不受影响），另有引用发生时补一条 `citation_audit` 汇总。
 - 已知局限（代码里也写了）：编号是**每次检索各自从 1 开始**的，一次回答引用两轮结果时 `[C1]` 无法归属 → 记 `ambiguous`，两边都不计入。要消歧得让 `context.py` 跨轮连续编号。
-- `GROUNDED_OVERLAP = 0.25` 是保守起点，**未经真实样本复核**；P0.5 还剩两件事：这条阈值的实测校准，以及 `top_k × max_chars` 的 Context Precision 网格（不需要模型，随时可跑）。
+- `GROUNDED_OVERLAP = 0.25` 是保守起点，**未经真实样本复核**；P0.5 还剩：这条阈值的实测校准，以及生成层提示模型输出 `[C#]`（实测 T10 真模型 9/9 选中 rag_search 但 0/9 带引用，回答全靠裸文本转述）。
 - 测试：`test_citation_grounding.py` 12 项，含"举了真出处却说库里没有的数字"必须判 unsupported、"只提文件名"不得计入引用。
 
 ### 9.7 Context Precision 网格：top_k=6 是免费午餐，max_chars 别动（2026-10-12）

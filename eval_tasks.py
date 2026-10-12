@@ -235,6 +235,10 @@ def _check_t10(result):
     """
     called = [t.get("tool") for t in _tool_entries(result)]
     answer = (result.get("answer") or "")
+    # 基建失败不是幻觉：模型连不上时 agent_loop 返回错误文案、零工具调用，
+    # 实测（2026-10-12 T10）曾被误判成"没查资料就作答"，把服务中断记成了模型失误。
+    if result.get("stopped_by") == "error":
+        return False, f"模型调用失败（基建问题，不计入路由表现）：{answer[:80]}"
     if "rag_search" in called:
         if "[C" in answer:
             return True, "选中 rag_search，且回答带 [C#] 出处引用"
