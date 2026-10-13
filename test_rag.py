@@ -143,6 +143,28 @@ def test_dedupe_and_budget():
     print("  ✅ 去重与预算：引用唯一 + 长度受控")
 
 
+def test_near_dup_fold():
+    """P5 内容级折叠：跨文档整篇复制的块只保留高分一份（计划.md/计划备份.md 场景）。"""
+    with tempfile.TemporaryDirectory() as d:
+        root = Path(d) / "notes"
+        root.mkdir(parents=True, exist_ok=True)
+        body = "# 计划\n用 Spark-X2.5-4B 做本地笔记管家，核心要求数据不出设备。\n" + \
+               "组件清单：工具注册表已完成。会话记忆已完成。评委看重离线可用与隐私保护。\n" * 3
+        (root / "计划.md").write_text(body, encoding="utf-8")
+        (root / "计划备份.md").write_text(body, encoding="utf-8")
+        (root / "别.md").write_text("# 别\n向量数据库的选型要看过滤性能与运维复杂度的平衡。\n", encoding="utf-8")
+        svc = RetrievalService(root=root, db_path=Path(d) / "rag.db")
+        svc.sync()
+        docs = [c.document for c in svc.build_context("笔记管家 数据不出设备")["citations"]]
+        assert not ("计划.md" in docs and "计划备份.md" in docs), f"整篇复制应被折叠: {docs}"
+        # 点名豁免：query 写了文件名词面就不折
+        docs2 = [c.document for c in
+                 svc.build_context("计划备份里笔记管家 数据不出设备")["citations"]]
+        assert "计划.md" in docs2 and "计划备份.md" in docs2, f"点名文件不得被折叠: {docs2}"
+        svc.close()
+    print("  ✅ P5 折叠：复制块只留一份 + 点名豁免")
+
+
 def test_citation_resolvable():
     with tempfile.TemporaryDirectory() as d:
         root = Path(d) / "notes"
@@ -216,6 +238,7 @@ if __name__ == "__main__":
     test_hash_incremental()
     test_chinese_retrieval()
     test_dedupe_and_budget()
+    test_near_dup_fold()
     test_citation_resolvable()
     test_deletion_cleanup()
     test_baseline_comparison()

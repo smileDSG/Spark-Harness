@@ -54,8 +54,17 @@ def _now_iso() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime())
 
 
+# 索引构建版本：切片/分词算法一变就 +1。content_hash 把它揉进去，
+# 旧块会在下一次 sync 整体重收 —— 否则 chunker 改了代码、生产库却因为
+# "文件没变就跳过"继续用旧切片（P2 落地当天实际踩到：updated=0）。
+INDEX_BUILD_VERSION = "p2"
+
+
 def _hash_file(path: Path) -> str:
-    return hashlib.sha256(path.read_bytes()).hexdigest()
+    h = hashlib.sha256()
+    h.update(INDEX_BUILD_VERSION.encode("utf-8"))
+    h.update(path.read_bytes())
+    return h.hexdigest()
 
 
 def sync(
