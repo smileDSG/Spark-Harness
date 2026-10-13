@@ -54,10 +54,32 @@ def _now_iso() -> str:
     return time.strftime("%Y-%m-%dT%H:%M:%S", time.localtime())
 
 
-# 索引构建版本：切片/分词算法一变就 +1。content_hash 把它揉进去，
+# 索引构建版本：切片/分词/嵌入算法一变就 +1。content_hash 把它揉进去，
 # 旧块会在下一次 sync 整体重收 —— 否则 chunker 改了代码、生产库却因为
 # "文件没变就跳过"继续用旧切片（P2 落地当天实际踩到：updated=0）。
-INDEX_BUILD_VERSION = "p2"
+# p4：向量路上线，全库重切片+重嵌入一次到位（330 块 CPU 约 30s）。
+INDEX_BUILD_VERSION = "p4"
+
+
+def _embed_chunks(chunks) -> None:
+    """P4：给本批块补向量。开关 off 或依赖/模型缺失时静默跳过（纯词法照旧）。
+
+    passage 侧文本带标题前缀（bge 官方建议，标题就是最强的检索上下文）；
+    query 侧前缀在 embedder/vectors 调用处加，两侧口径在此分治。
+    """
+    import config
+    from . import embedder
+    mode = config.RAG_VECTOR
+    if mode == "off" or not embedder.available():
+        return
+    try:
+        texts = [f"{c.heading}\n{c.content}" if c.heading else c.content for c in chunks]
+        vecs = embedder.encode(texts)
+        for c, v in zip(chunks, vecs):
+            c.embedding = v
+    except Exception:
+        if mode == "on":
+            print("[ingest] RAG_VECTOR=on 但嵌入失败，本批退回纯词法")
 
 
 def _hash_file(path: Path) -> str:
@@ -106,6 +128,7 @@ def sync(
 
         text = p.read_text(encoding="utf-8", errors="replace")
         chunks = chunk_text(text)
+        _embed_chunks(chunks)
         doc = Document(
             path=rel,
             content_hash=h,

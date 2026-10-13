@@ -96,6 +96,34 @@ RAG_GATE = float(_get("RAG_GATE", "0.062"))
 # 代价：≥18 字的 query 每次多 1 次本地模型调用（~1-3s，零 Credits）；关掉退回纯原句。
 RAG_QUERY_REWRITE = _get("RAG_QUERY_REWRITE", "1").strip().lower() not in ("0", "false", "off", "")
 
+# ---------- P4 向量路（bge-small-zh-v1.5，ONNX/CPU）----------
+# 三态开关：auto=有 onnxruntime+模型就开、缺了自动退词法（推荐默认）；on/off=强制。
+# 预评测（2026-10-13 dev50）：lexical 0.94 · vector 0.92 · hybrid 0.96/MRR 0.903。
+# 唯一看进程环境变量的键：测试套件用 RAG_VECTOR=off 跑纯词法快路径（全量嵌入
+# 让每个建临时索引的测试多背 ~50s，整套 176s→1280s）；默认（不设变量）行为不变。
+# 只对这个键开此例外，不动 _get 的全局语义，避免环境变量意外覆盖 .env 的其他项。
+import os as _os
+RAG_VECTOR = _os.environ.get("RAG_VECTOR") or _get("RAG_VECTOR", "auto")
+RAG_VECTOR = RAG_VECTOR.strip().lower()
+# 模型目录（95MB ONNX，不进仓库；下载位置见 rag/embedder.py 文档）
+RAG_EMBED_MODEL_DIR = _get("RAG_EMBED_MODEL_DIR", r"E:\Ollama\models\huggingface\bge-small-zh-v1.5")
+RAG_EMBED_MAX_TOKENS = int(_get("RAG_EMBED_MAX_TOKENS", "512"))
+# 向量路独立放行判据（与词法门并列，任一满足即过门）：top1 cosine ≥ RAG_VECTOR_GATE
+# **且** top1-top2 margin ≥ RAG_VECTOR_MARGIN。2026-10-13 标定：窄域里负例 cos 也能到
+# 0.41~0.60（单看 cos≥0.45 会放 32% 负例进水），但负例 margin 全 ≤0.043、
+# 可答正例 margin p90=0.142 —— 组合判据下负例漏过 0/22、可答正例额外放行 30%
+# （与词法门的放行集互补）。口径写死在 rag/vectors.py strong_hit。
+RAG_VECTOR_GATE = float(_get("RAG_VECTOR_GATE", "0.50"))
+RAG_VECTOR_MARGIN = float(_get("RAG_VECTOR_MARGIN", "0.05"))
+# 融合权重：dev 扫描定案（w=0.7 时 R5 0.96、零打坏；0.5 会打坏"计划里没做完的"）
+RAG_FUSION_LEX_W = float(_get("RAG_FUSION_LEX_W", "0.7"))
+# **自适应融合**：词法 top1 置信度 ≥ 此值时向量路完全退场（不融、不占位）。
+# 留出集一次性确认教训（2026-10-13）：全量融合下 holdout Recall@5 0.611→0.556——
+# 词法能精准命中的题被向量块挤掉 gold。改成"词法弱才让向量补位"后：
+# dev 融合门槛 0.2 时语境 MRR 0.84→0.89、Recall 不降，且结构上杜绝该类回退。
+# 阈值取 dev（0.15/0.2/0.3 同带，取偏保守的 0.2），留出只用于最终确认。
+RAG_VECTOR_FUSE_BELOW = float(_get("RAG_VECTOR_FUSE_BELOW", "0.2"))
+
 # 访问根：手机端可浏览/读/下载/上传的范围，支持配置多个（英文逗号分隔）。
 # 例：ACCESS_ROOT=C:/,D:/,E:/  或  ACCESS_ROOT=~/work,E:/
 # 支持绝对路径或 home 简写（如 ~/）。留空 = 不启用全盘访问，访问根退回笔记根，行为与旧版一致。

@@ -25,27 +25,28 @@ from .store import RagStore
 _RRF_K = 60
 
 
-def _rrf_merge(a: list[SearchHit], b: list[SearchHit], *, top_k: int) -> list[SearchHit]:
-    """两路召回的 Reciprocal Rank Fusion：score = Σ 1/(60+rank)。
+def _rrf_merge(a: list[SearchHit], b: list[SearchHit], *, top_k: int,
+               weights: tuple[float, float] = (0.5, 0.5)) -> list[SearchHit]:
+    """两路召回的加权 Reciprocal Rank Fusion：score = Σ w_i/(60+rank_i)。
 
-    身份键用 (document, start_line)——同一块在两条 query 里 rank 不同才要合分；
+    身份键用 (document, start_line)——同一块在两路里 rank 不同才要合分；
     confidence 取两路较大值（同一块对不同 query 的覆盖率不一样，门要用最公允的那个）。
-    展示用 score 保留原 BM25 较大值——RRF 合成值不是 BM25 口径，混进引用标注会误导。
+    展示用 score 保留各路原始分数的较大值——RRF 合成值不是 BM25 口径，混进引用标注会误导。
+    weights 默认等权（P3 改写双路）；P4 词法×向量按 dev 扫描定 0.7/0.3。
     """
     merged: dict[tuple[str, int], SearchHit] = {}
     fused: dict[tuple[str, int], float] = {}
-    for path in (a, b):
+    best_score: dict[tuple[str, int], float] = {}
+    for path, w in ((a, weights[0]), (b, weights[1])):
         for rank, h in enumerate(path, start=1):
             key = (h.document, h.start_line)
-            fused[key] = fused.get(key, 0.0) + 1.0 / (_RRF_K + rank)
+            fused[key] = fused.get(key, 0.0) + w / (_RRF_K + rank)
             prev = merged.get(key)
             if prev is None or h.confidence > prev.confidence:
                 merged[key] = h
+            best_score[key] = max(best_score.get(key, 0.0), h.score)
     ordered = sorted(merged, key=lambda k: -fused[k])[:top_k]
-    return [replace(merged[k], score=max(
-        (h.score for path in (a, b) for h in path if (h.document, h.start_line) == k),
-        default=0.0,
-    )) for k in ordered]
+    return [replace(merged[k], score=best_score[k]) for k in ordered]
 
 
 class RetrievalService:
@@ -107,10 +108,22 @@ class RetrievalService:
         self._last_sync_at = now
 
     def search(self, query: str, *, top_k: int = 6) -> list[SearchHit]:
-        # top_k 默认 6：Context Precision 网格实测（设计文档 §9.7）排名 6 名之后
-        # 已饱和——8 与 12 重合、4 会把个别题的 gold 挤出上下文，6 是无代价点。
+        # top_k 默认 6：Context Precision 网格实测（设计文档 §9.7）排名 6 名之后已饱和——
+        # 8 与 12 重合、4 会把个别题的 gold 挤出上下文，6 是无代价点。
         self.ensure_index()
         return _search(self.store, query, top_k=top_k)
+
+    def _vector_on(self) -> bool:
+        """P4 开关判定：off=强制关；on/auto=依赖+模型可用才开（auto 静默、on 由调用侧兜底）。"""
+        mode = getattr(config, "RAG_VECTOR", "auto")
+        if mode == "off":
+            return False
+        from . import embedder
+        if not embedder.available():
+            return False
+        # 库里没有嵌过向量的块（老库未回填/向量失败）→ 退词法，别让融合拿空路凑数
+        embedded, total = self.store.embedded_chunk_count()
+        return total > 0 and embedded == total
 
     def build_context(
         self, query: str, *, top_k: int = 6, max_chars: int = 3000,
@@ -138,17 +151,37 @@ class RetrievalService:
                 if rw_hits:
                     best_top1_conf = max(best_top1_conf, rw_hits[0].confidence)
                 hits = _rrf_merge(hits, rw_hits, top_k=top_k)
+
+        # P4 向量第三路：**自适应**接入（设计文档 §P4 + 留出集教训）。
+        # 词法 top1 置信度 ≥ RAG_VECTOR_FUSE_BELOW 时向量完全退场——留出集实测
+        # 全量融合会把词法已精准的 gold 挤下前五（0.611→0.556）。词法弱于门槛
+        # 才让向量补位、并允许强命中独立过门。开关三态（auto/on/off），
+        # 依赖/模型缺失、编码失败一律静默退词法——向量是增强，不是地基。
+        vector_pass = False
+        if self._vector_on() and best_top1_conf < config.RAG_VECTOR_FUSE_BELOW:
+            try:
+                from . import embedder, vectors
+                qv = embedder.encode_one(query, is_query=True)
+                vec_hits = vectors.search(self.store, qv, top_k=top_k)
+            except Exception:
+                vec_hits = []
+            if vec_hits:
+                vector_pass = vectors.strong_hit(vec_hits, config.RAG_VECTOR_GATE,
+                                                 config.RAG_VECTOR_MARGIN)
+                hits = _rrf_merge(hits, vec_hits, top_k=top_k,
+                                  weights=(config.RAG_FUSION_LEX_W,
+                                           1.0 - config.RAG_FUSION_LEX_W))
         # 拒答门：只看 top1 的**置信度**（query IDF 质量的覆盖率），不看 score。
-        # 双路时取"每路各自 top1 置信度的较大值"——RRF 融合后的第一名可能来自
-        # 低覆盖的那一路，若按融合列表第一名判门，两路并集反而把可信的那路
-        # 判死（实测接线时第一版就栽在这）。阈值标定口径是单路 top1，这里
+        # 多路时取"每路各自 top1 的较大值"——RRF 融合后的第一名可能来自低覆盖的
+        # 那一路，若按融合列表第一名判门，两路并集反而把可信的那路判死
+        # （实测接线时第一版就栽在这）。阈值标定口径是单路 top1，这里
         # 每路 top1 都按同一口径入闸，语义不漂。
         # 为什么不用 score：BM25 分数随语料规模漂移 —— 实测 2 块的小库里
         # 正确命中的 top1 只有 4.08，而 279 块的库里同样的判断是 30+，
         # 绝对阈值会让小笔记库把正确答案全判成"库里没有"。
         # 逐块筛也会误伤"弱相关但唯一可用"的块，所以判整体可信度。
         threshold = config.RAG_GATE if gate is None else gate
-        if not hits or best_top1_conf < threshold:
+        if not hits or (best_top1_conf < threshold and not vector_pass):
             self._last_gated = (query, round(best_top1_conf, 6), len(hits))
             return None
         self._last_gated = None

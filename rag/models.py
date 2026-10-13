@@ -104,6 +104,9 @@ class Chunk:
     start_line: int = 1
     end_line: int = 1
     content: str = ""
+    # P4 向量路：bge 归一化向量（list[float]，512 维）。None = 本库未启用向量路。
+    # 用标准库类型（list[float]）而不是 numpy 数组，保持引擎零三方依赖的旧约束。
+    embedding: list[float] | None = None
 
 
 @dataclass

@@ -157,10 +157,21 @@ def evaluate(
         dataset = HOLDOUT_SET
 
     per_query: list[dict] = []
+    # P4：向量路与词法×向量混合路的对照列。embedder 不可用（缺依赖/关开关）时
+    # 整段跳过，其余列与历史口径完全一致——评测器不能因向量缺席而罢工。
+    vec_ok = False
+    try:
+        from rag import embedder as _emb, vectors as _vec
+        from rag.service import _rrf_merge as _merge
+        vec_ok = _emb.available() and getattr(config, "RAG_VECTOR", "auto") != "off"
+    except Exception:
+        vec_ok = False
     with tempfile.TemporaryDirectory(prefix="rag-eval-") as folder:
         store = RagStore(Path(folder) / "eval.db")
         try:
             sync(root, store)
+            embedded, total = store.embedded_chunk_count()
+            vec_ok = vec_ok and total > 0 and embedded == total
             for item in dataset:
                 q = item["q"]
                 lex_hits = rag_search(store, q, top_k=top_k)
@@ -170,7 +181,7 @@ def evaluate(
                     retrievers=[rag_search, search_phrase],
                     top_k=top_k,
                 )
-                per_query.append({
+                row = {
                     "q": q,
                     "difficulty": item["difficulty"],
                     "gold": set(item["gold"]),
@@ -179,7 +190,22 @@ def evaluate(
                     "hybrid": [h.document.replace("\\", "/") for h in hyb_hits],
                     "no_rag": keyword_scan(root, q, top_k=k),
                     "top1": lex_hits[0].document if lex_hits else None,
-                })
+                }
+                if vec_ok:
+                    # 与 service.build_context 同规则：词法 top1 置信度够高时向量路退场，
+                    # 只在词法弱（< RAG_VECTOR_FUSE_BELOW）时补位融合。
+                    qv = _emb.encode([q], is_query=True)[0]
+                    v_hits = _vec.search(store, qv, top_k=top_k)
+                    lex_conf = lex_hits[0].confidence if lex_hits else 0.0
+                    if lex_conf < config.RAG_VECTOR_FUSE_BELOW and v_hits:
+                        f_hits = _merge(lex_hits, v_hits, top_k=top_k,
+                                        weights=(config.RAG_FUSION_LEX_W,
+                                                 1.0 - config.RAG_FUSION_LEX_W))
+                    else:
+                        f_hits = lex_hits
+                    row["vector"] = [h.document.replace("\\", "/") for h in v_hits]
+                    row["lexvec"] = [h.document.replace("\\", "/") for h in f_hits]
+                per_query.append(row)
         finally:
             store.close()
 
@@ -194,6 +220,11 @@ def evaluate(
             [{**it, "retrieved": it["phrase"]} for it in per_query], k),
         "hybrid": compute_metrics(
             [{**it, "retrieved": it["hybrid"]} for it in per_query], k),
+        **({"vector": compute_metrics(
+                [{**it, "retrieved": it["vector"]} for it in per_query], k),
+            "lexvec_rrf": compute_metrics(
+                [{**it, "retrieved": it["lexvec"]} for it in per_query], k)}
+           if vec_ok else {}),
         "details": [
             {
                 "q": it["q"],
@@ -202,6 +233,7 @@ def evaluate(
                 "retrieved": it["retrieved"],
                 "phrase": it["phrase"],
                 "hybrid": it["hybrid"],
+                **({"vector": it["vector"], "lexvec": it["lexvec"]} if vec_ok else {}),
                 "no_rag": it["no_rag"],
                 "命中": bool(set(it["retrieved"][:k]) & it["gold"]),
                 "短语命中": bool(set(it["phrase"][:k]) & it["gold"]),
@@ -229,7 +261,9 @@ def print_scorecard(result: dict) -> None:
     k = result["k"]
     print("-" * 56)
     print("  检索策略对照：")
-    for name, label in (("lexical", "v1 lexical"), ("phrase", "短语路"), ("hybrid", "RRF 混合")):
+    for name, label in (("lexical", "v1 lexical"), ("phrase", "短语路"),
+                        ("hybrid", "RRF 混合"), ("vector", "P4 向量路"),
+                        ("lexvec_rrf", "P4 词法×向量RRF")):
         m = result.get(name)
         if m:
             print(f"    {label:<12} Recall@{k}={m[f'Recall@{k}']}  MRR={m['MRR']}")

@@ -241,5 +241,60 @@ if __name__ == "__main__":
     test_near_dup_fold()
     test_citation_resolvable()
     test_deletion_cleanup()
+    test_p4_vector_paths()
     test_baseline_comparison()
     print("\n全部 RAG v1 验收测试通过 ✅")
+
+
+def test_p4_vector_paths():
+    """P4 向量路：存储往返、strong_hit 判据、自适应退场——全部不加载模型。"""
+    from rag.models import Chunk, Document, SearchHit
+    from rag.store import RagStore
+    from rag.vectors import strong_hit
+    from rag.service import RetrievalService
+
+    with tempfile.TemporaryDirectory() as d:
+        # 1) embedding 落库往返（伪造向量，不碰真模型）
+        store = RagStore(Path(d) / "p4.db")
+        did = store.upsert_document(Document(path="a.md", content_hash="h",
+                                             mtime_ns=1, size_bytes=1,
+                                             status="active", updated_at="t"))
+        v = [0.0] * 512
+        v[0] = 1.0
+        store.replace_chunks(did, [Chunk(ordinal=1, heading="", start_line=1,
+                                         end_line=2, content="x", embedding=v)])
+        store.commit()
+        rows = store.active_chunk_vectors()
+        assert len(rows) == 1 and abs(rows[0][5][0] - 1.0) < 1e-6 and rows[0][6] == "x"
+        emb, tot = store.embedded_chunk_count()
+        assert (emb, tot) == (1, 1)
+        store.close()
+        print("  ✅ P4 存储往返：embedding 落库/读回/计数")
+
+        # 2) strong_hit：cos 过线且 margin 拉开才算强命中（负例教训的固化）
+        def hit(score):
+            return SearchHit(document="d.md", text="t", start_line=1, end_line=1, score=score)
+        assert strong_hit([hit(0.55), hit(0.45)], 0.50, 0.05) is True
+        assert strong_hit([hit(0.55), hit(0.53)], 0.50, 0.05) is False   # margin 不足
+        assert strong_hit([hit(0.48), hit(0.40)], 0.50, 0.05) is False   # cos 不足
+        assert strong_hit([hit(0.60)], 0.50, 0.05) is True               # 单块库退化
+        print("  ✅ P4 strong_hit：cos+margin 双条件")
+
+        # 3) 自适应退场：词法置信 ≥ 门槛时不查向量（用哨兵捕捉 encode 调用）
+        import rag.embedder as em
+        root = Path(d) / "notes2"
+        root.mkdir(parents=True, exist_ok=True)
+        (root / "计划.md").write_text("# 计划\n端侧模型比赛目标：数据不出设备。" * 4, encoding="utf-8")
+        calls = []
+        orig = em.encode_one
+        em.encode_one = lambda *a, **k: (calls.append(1), orig(*a, **k))[1]
+        try:
+            svc = RetrievalService(root=root, db_path=Path(d) / "p4s.db")
+            svc.sync()
+            if svc._vector_on():
+                svc.build_context("数据不出设备 目标")   # 词法强命中
+                assert calls == [], "词法强时不该动向量"
+            svc.close()
+        finally:
+            em.encode_one = orig
+        print("  ✅ P4 自适应：词法强时向量整路退场")
