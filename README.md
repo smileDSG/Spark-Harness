@@ -63,6 +63,8 @@
 前置条件：
 - 模型服务已启动（`E:\Ollama\start-spark.bat`，端口以 `.env` 的 `MODEL_URL` 为准；当前示例为 8081）
 - Python 依赖：`requests`、`fastapi`、`uvicorn`（已装在 venv 中）
+- 可选（P4 向量检索路）：`onnxruntime`、`tokenizers`、`numpy` + bge-small-zh-v1.5 的 ONNX 权重
+  （默认放在 `RAG_EMBED_MODEL_DIR`，见 config.py；缺依赖/缺模型时自动退回纯词法，不报错）
 
 ```bat
 :: 启动 API 服务（默认 http://127.0.0.1:8000）

@@ -1043,3 +1043,14 @@
 - **考卷基建两修（eval_runner.py）**：①分档准确率分子分母口径不一致（出现过 10/6）→ 分子改只统计有期望档位的 run；②`--only T4 T7` 多题用法文档写了但解析只认第一个 id → 修为收集至下一个 flag 为止。判卷自检 ✅。
 - **防复发（test_editing.py）**：残留的根源是收尾只挂在 run_all 末尾、而 check() 在 pytest 下首个失败即 raise 跳过它。清理抽成 `_cleanup_residue()` 并注册 atexit 兜底；实测正常跑/pytest/中途抛异常三条路径 notes/ 残留均为 0。
 - **防复发（test_editing.py）**：残留根源是收尾只挂在 run_all 末尾、pytest 首个失败即 raise 跳过。删文件逻辑收敛成 `_cleanup_residue()` 并注册 atexit 兜底；实测正常跑/pytest/中途抛异常三条路径 notes/ 残留均为 0。
+
+## 2026-10-13 Phase 118：P4 向量路落地（自适应补位融合），留出预算用尽即冻结
+
+- 侦察定立项：留出 7 道 miss 词面重合 ≤0.07，纯语义鸿沟，词法无解——P4 依据成立（用户拍板"可以"）。
+- 路线：Xenova ONNX（95MB，hf-mirror）+ onnxruntime（app env 3.13 装 1.31；清华镜像无 wheel，pypi.org 直连可用）。torch ST 预评测 dev：lexical 0.94/0.834、vector 0.92/0.838、全量 RRF 0.96/0.903。
+- **坑1**：Xenova tokenizer.json 缺 do_lower_case → 分词与训练不一致，dev 0.920→0.840；`.lower()` 修复复现 0.920。逐条推理改批量16后全库 embed 可接受。
+- **坑2（设计级）**：全量融合被留出第一次确认否决（holdout R 0.611→0.556，词法精准题被挤）→ 改**自适应**：lex top1 conf≥0.2 时向量整路退场（门槛 dev 定）。
+- **坑3（门口径）**：单 cosine 门放 32% 负例进水（窄域 near_miss cos 到 0.598）→ cos≥0.50 **且** top1-top2 margin≥0.05 双条件（负例漏过 0/22），vectors.strong_hit。
+- 定稿（留出第二次=最终选型，预算用完冻结）：holdout 0.6111/MRR 0.437→**0.5667**（+30%）；dev 语境 Hit 0.86→0.88、混合检索列 0.94/0.8917；生产口径负例拒答 11/22 不变。诚实结论：**排名增强达成，召回奇迹没有**——7 道鸿沟题多数仍在前五外，能力边界=bge-small 对激进改写的表征上限。
+- 工程：chunks.embedding BLOB（迁移+INDEX_BUILD_VERSION=p4 全库回填 330/330）；三态开关 auto/on/off（env 例外仅 RAG_VECTOR，测试套件 off 提速 21.3min→166s）；缺依赖/模型静默退词法，app env 冒烟通过。
+- 回归：81 项全绿；T10 真模型端到端 [C#]×2、grounded_rate=1.0。新增 test_p4_vector_paths（免模型）。遗留假设（下一轮评测周期再验，留出不再动）：margin 触发融合、超长块截断、bge-base 升级。设计文档 §9.12。
