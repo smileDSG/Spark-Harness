@@ -42,6 +42,11 @@ class RetrievalService:
         self._last_hits: list = []
         self._last_citations: list = []
         self._retrieval_log: list = []  # 本次进程内按调用顺序累积 (query, hits, citations)
+        # 被拒答门拦下的尝试也要留痕：plan 模式实测会把步骤目标整句当 query
+        # （45 字对话腔 → 置信度 0.041 < 门 0.062），次次被拒且不写日志，
+        # 导致 agent_loop 发不出 rag_retrieved —— 评测端看到的是"0 检索"，
+        # 与"根本没调工具"无法区分。gated 记录让这两种失败可以分开统计。
+        self._last_gated: tuple | None = None  # (query, top1_confidence, hit_count)
 
     @property
     def store(self) -> RagStore:
@@ -93,7 +98,13 @@ class RetrievalService:
         # 逐块筛也会误伤"弱相关但唯一可用"的块，所以判整体可信度。
         threshold = config.RAG_GATE if gate is None else gate
         if not hits or hits[0].confidence < threshold:
+            self._last_gated = (
+                query,
+                round(hits[0].confidence, 6) if hits else 0.0,
+                len(hits),
+            )
             return None
+        self._last_gated = None
         packed, citations, picked = _build_context(hits, max_chars=max_chars)
         self._last_query = query
         self._last_hits = hits
@@ -123,9 +134,18 @@ class RetrievalService:
             return None
         return self._last_query, self._last_hits, self._last_citations
 
+    def last_gated(self) -> tuple | None:
+        """最近一次 build_context 若被拒答门拦下，返回 (query, top1置信度, 命中数)。
+
+        通过门时会被清成 None，所以"非 None"就等于"最近一次尝试是被拒的"——
+        agent_loop 据此发 gated 事件，避免把上一次通过的旧命中当成本次结果。
+        """
+        return self._last_gated
+
     def reset_retrieval_log(self) -> None:
         """清空本次运行的检索累积（在 run() 开始时调用，避免跨请求污染）。"""
         self._retrieval_log = []
+        self._last_gated = None
 
 
 _default_service: RetrievalService | None = None

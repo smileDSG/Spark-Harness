@@ -31,9 +31,11 @@ CITE_RE = re.compile(r"\[C(\d+)\]")
 _SENT_SPLIT = re.compile(r"[。！？!?；;\n]")
 
 # 判定"这句话真的落在素材上"的最低 term 覆盖率。
-# 0.25 是保守起点：一句 20 字的话约 40 个 term，四分之一来自被引块即算对上。
-# 这个值需要等真实调用流量跑出来后按 unsupported 样本复核（见设计文档 P0.5 待办）。
-GROUNDED_OVERLAP = 0.25
+# 0.20 由首批真实引用样本校准（2026-10-12，8 题端到端）：正确引用的 overlap
+# 落在 0.243~0.594，其中一条对 读书笔记.md:3 的忠实转述 overlap=0.243，
+# 被旧的 0.25 误判成 unsupported（差 0.007）——转述本来就不会复用原词，
+# 阈值必须容得下"意思对、用词不同"。样本还少，攒够后应复核（见设计文档 P0.5 待办）。
+GROUNDED_OVERLAP = 0.20
 
 
 def parse_citations(answer: str) -> dict[int, list[str]]:

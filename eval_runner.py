@@ -12,6 +12,7 @@
 """
 
 import json
+import re
 import sys
 import time
 from datetime import datetime
@@ -59,6 +60,11 @@ def _wave5_signals(result):
     ]
     return {
         "citation_count": len(citations),
+        # 答案正文里的 [C#] 标记总数。它和 citation_count 的差值是要单独盯的：
+        # 实测（14 题采集第 13 题）模型**没做任何检索**也在回答里凭空标了 [C#]，
+        # 内容其实来自历史轮里混进来的设计文档段落 —— citation_emitted 事件
+        # 一条都不会有，光看事件会把这种"编造引用"记成"没引用"，二者处置完全不同。
+        "marker_count": len(re.findall(r"\[C\d+\]", result.get("answer") or "")),
         "citation_sources": sorted({
             c.get("payload", {}).get("path") for c in citations if c.get("payload", {}).get("path")
         }),
@@ -199,6 +205,10 @@ def summarize(report):
         ),
         "带引用的回答": (
             f"{sum(1 for r in all_runs if r.get('citation_count'))}/{n_runs}" if n_runs else "-"
+        ),
+        # 与上一行成对读：标记数 > 引用事件数 = 编造引用（或跨轮编号碰撞）
+        "带[C#]标记的回答": (
+            f"{sum(1 for r in all_runs if r.get('marker_count'))}/{n_runs}" if n_runs else "-"
         ),
         "Skill触发": (
             f"{sum(1 for r in all_runs if r.get('skill_count'))}/{n_runs}" if n_runs else "-"

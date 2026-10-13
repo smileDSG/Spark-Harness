@@ -478,7 +478,11 @@ def tool_rag_search(query, max_results=6):
     if not result:
         return ("没有在笔记库里找到足以支撑回答的内容（已按 BM25 词面检索并做了可信度判断，"
                 "低于阈值的命中不予采用）。可以换个更接近笔记用词的说法，或用 search_files 按关键词搜索。")
-    return result["packed"]
+    # 实测（T10 真模型 9/9 选中）：素材里的 [C1] 标记进了模型视野，但回答 0/9 带引用，
+    # 全靠裸文本转述。指令放尾部 0/3 无效（4B 模型对长结果末尾的指令跟随弱），
+    # 移到素材开头再测。
+    return ("（要求：回答中引用以下素材时在句末标注编号，如 ……见 [C1]；"
+            "素材里没有的内容不要标。）\n\n" + result["packed"])
 
 
 def tool_run_python(script_path=None, code=None, timeout_seconds=30, args=None):
@@ -743,8 +747,15 @@ REGISTRY = {
                 "适合「这件事笔记里怎么写的」「有没有讲过 XX」这类提问；普通闲聊不要用。"
             ),
             "parameters": {
+                # 要短关键词是有实测依据的：拒答门看 top1 置信度（命中词占 query
+                # IDF 质量的比例），query 越长虚词越多、置信度被稀释得越狠——
+                # 同一主题「工具说明 模型 挑错工具」conf=0.225 稳过，
+                # 45 字对话腔长句 conf=0.041 被拒（门=0.062）。plan 模式曾因
+                # 整句 query 次次被拒，把 token 预算全烧在无效重试上。
                 "query": {"type": "string",
-                          "description": "要找的内容描述（必填），例如 怎么插入图片"},
+                          "description": "要找的内容，用 2~6 个关键词（必填），"
+                                         "例如 工具说明 挑错工具；不要写整句话，"
+                                         "长句会稀释检索置信度导致被判为库里没有"},
                 "max_results": {"type": "integer",
                                 "description": "最多返回几条（选填），默认 6"},
             },

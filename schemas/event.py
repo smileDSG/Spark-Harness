@@ -29,6 +29,10 @@ RunEventType = Literal[
     "skill_invoked",
     "rag_retrieved",
     "citation_emitted",
+    # citation_audit 是引用对齐审计的汇总事件（一次回答里引用发生时发一条）。
+    # 漏加它的代价实测过：模型第一次真的输出 [C#] 时整条 run 直接 ValidationError 崩掉——
+    # 此前 0/9 回答带引用，事件从不触发，缺陷一直潜伏。
+    "citation_audit",
     "run_finished",
     "run_failed",
 ]

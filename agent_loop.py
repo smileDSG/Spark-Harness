@@ -44,6 +44,7 @@ from dataclasses import dataclass, field
 from datetime import datetime
 
 import checkpoint_store
+import citation_grounding
 import config
 import expert_store
 from effect_recovery import EffectQueryResult, EffectRecoveryRegistry
@@ -1555,10 +1556,21 @@ def _emit_rag_retrieved(event_sink):
     转成 RunEvent（不在 rag 模块里发），避免 Rag 引擎反向依赖契约层。
     """
     svc = tools.rag.get_default_service()
+    # 先判"最近一次是否被拒答门拦下"：plan 模式实测会拿整句步骤目标当 query，
+    # 置信度被稀释到门下（0.041 < 0.062），build_context 不写日志，旧逻辑在这里
+    # 拿到空日志就静默 return —— 评测端看到 0 事件，与"没调工具"无法区分。
+    gated = svc.last_gated()
+    if gated is not None:
+        g_query, g_conf, g_hits = gated
+        event_sink.emit(
+            "rag_retrieved", query=g_query, hit_count=0, hits=[],
+            gated=True, gate_confidence=g_conf, gate_hit_count=g_hits,
+        )
+        return
     last = svc.last_retrieval()
     if not last:
         return
-    query, hits = last
+    query, hits, _citations = last
     hit_payloads = [
         {
             "path": h.document,
@@ -1573,23 +1585,33 @@ def _emit_rag_retrieved(event_sink):
 
 
 def _emit_citations(event_sink, answer):
-    """Wave 5：扫描最终回答，给被实际引用的检索来源发 citation_emitted。
+    """Wave 5：发 citation_emitted（逐条）+ citation_audit（本次汇总）。
 
-    判定是 best-effort：来源文档路径或所在标题出现在回答里，即视为被引用。
+    判据从"来源被提及"改成"真的引用且对得上"：
+      旧判据是 `h.document in answer or h.section in answer` —— 模型只要提一嘴文件名
+      就算一次引用，citation_count 虚高到没法用（实测历史 1164 条消息里连一个
+      [C 标记都没有，说明它从未被真正使用过）。
+      新判据两步：先要回答里出现显式 `[C#]` 标记（素材本来就是带编号交给模型的），
+      再核对带标记的那句话与被引块的 term 覆盖率，覆盖不足记为 unsupported。
+    unsupported 才是真正要盯的幻觉信号：模型举了出处，但那句话不落在这份素材上。
     """
     svc = tools.rag.get_default_service()
-    for _query, hits in svc.retrieval_log:
-        for h in hits:
-            cited = (h.document and h.document in answer) or (h.section and h.section in answer)
-            if cited:
-                event_sink.emit(
-                    "citation_emitted",
-                    path=h.document,
-                    line=h.start_line,
-                    end_line=h.end_line,
-                    heading=h.section,
-                    score=round(float(h.score), 4),
-                )
+    result = citation_grounding.audit(answer, svc.retrieval_log)
+    for row in result["grounded"]:
+        event_sink.emit("citation_emitted", grounded=True, **row)
+    for row in result["unsupported"]:
+        event_sink.emit("citation_emitted", grounded=False, **row)
+    if result["cited_count"]:
+        event_sink.emit(
+            "citation_audit",
+            cited=result["cited_count"],
+            grounded=result["grounded_count"],
+            unsupported=result["unsupported_count"],
+            ambiguous=result["ambiguous_count"],
+            grounded_rate=result["citation_grounded_rate"],
+            mentioned_only=result["mentioned_only_count"],
+            retrieval_rounds=result["retrieval_rounds"],
+        )
 
 
 def _drive(messages, budget, trace, max_rounds, verbose=False, tag="", emit=None, skill=None,
