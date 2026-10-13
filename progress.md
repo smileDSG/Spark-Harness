@@ -1054,3 +1054,14 @@
 - 定稿（留出第二次=最终选型，预算用完冻结）：holdout 0.6111/MRR 0.437→**0.5667**（+30%）；dev 语境 Hit 0.86→0.88、混合检索列 0.94/0.8917；生产口径负例拒答 11/22 不变。诚实结论：**排名增强达成，召回奇迹没有**——7 道鸿沟题多数仍在前五外，能力边界=bge-small 对激进改写的表征上限。
 - 工程：chunks.embedding BLOB（迁移+INDEX_BUILD_VERSION=p4 全库回填 330/330）；三态开关 auto/on/off（env 例外仅 RAG_VECTOR，测试套件 off 提速 21.3min→166s）；缺依赖/模型静默退词法，app env 冒烟通过。
 - 回归：81 项全绿；T10 真模型端到端 [C#]×2、grounded_rate=1.0。新增 test_p4_vector_paths（免模型）。遗留假设（下一轮评测周期再验，留出不再动）：margin 触发融合、超长块截断、bge-base 升级。设计文档 §9.12。
+
+## 2026-10-13 Phase 119：T8/T9/路由三观察项修复——全部从"报错不可操作/判据过宽"下手
+
+- **T8（plan 起步反问）**：`VAGUE_MARKERS` 的"它"误伤**句内自带产物定义**的任务（"写一个脚本…运行它"）。修：`_DEFINES_OWN_ARTIFACT` 豁免（写/创建+个/一份+脚本/文件/…）；"改一下那份笔记"仍会问（反例测过）。真模型考 T8：✓ 脚本真的写出来了。
+- **T9（direct 角色扮演幻觉）**：TOOL_HINTS 没有"运行/执行/脚本/报错"，也不认 `workspace/x.py` 这种点名。修：补词 + `_FILE_REF_RE` 扩展名判据。更深一层：模型把 workspace/… 写成绝对路径被边界拒，拒绝消息没给出路 → 学会用 subprocess 绕路。修：`_boundary_hint` 在工作区一层内找同名文件，报错里直接给可用相对路径。真模型考 T9：✓ 报错→修复→重跑闭环走通。
+- **考卷自己的边界错**：eval 的 WS 定义在 notes 外（`NOTES.parent/workspace`），而所有工具锁在 notes——T8/T9 **结构性不可通过**，模型正确回答"文件不在范围"反被判失败。修：WS 挪进 notes/workspace（工具可达），T8 补 setup/cleanup，ingest 排除 `workspace/` 目录与 `_run_python_` 前缀产物（run_python 落盘是审计设计，保留文件但索引不收；本次曾把 7 个执行产物收进知识库，已重同步 deleted:7）。
+- **工具误用堵源头**：模型拿 write_note 存 .py 内容（T8 上一轮产生 4 个 .md 假脚本污染索引，已清）。`_looks_like_python` 拒绝并指路 append_file+run_python。
+- **路由（内容题跳过 rag_search）**：SYSTEM_PROMPT 实际取 notes-butler expert 正文（agent_loop 的 `_load_default_system_prompt`），规则 5"内容型检索第一步 rag_search，查不到才换工具"同时写进 expert.md 与回退字面量。实测两道历史跳过题（今日结论/面试验收）**第一步都选中 rag_search**，前者还带 [C#]。
+- 回归：54 项（loop/tools/editing/ingest_exclude/agent）绿；判卷/负例自检 ✅；dev Recall@5 0.94 不动。真模型考卷 T8✓ T9✓。
+- 备注：expert.md 的改动叠在用户 WIP 的 <rules> 标签上，该文件提交由用户随 WIP 处理；agent_loop.py 我的 hunk 可单独摘。
+- **规则 5 上考卷全量回归**：动 SYSTEM_PROMPT 后重跑 10 题——T1 闲聊仍 direct 单调用、T6 仍零调用反问（新增检索优先规则没有把不该查的题带偏），T8✓ T9✓ 首过，T10 带引用过。**T7 一度 ✗ 揪出词表滞后**：expert 语气 WIP 让模型口语化（"我没法读取"），deny_words 只有"无法"漏判——补"没法"后 ✓，判卷词表要跟人设演进。整卷当前 10/10（真模型单遍，行为题有随机性，结论以复跑为准）。
