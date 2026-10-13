@@ -175,18 +175,15 @@ def summarize(report):
         if t["runs"] and all(r["ok"] for r in t["runs"])
     )
     ok_runs = sum(1 for r in all_runs if r["ok"])
-    mode_hits = sum(1 for r in all_runs if r["mode_ok"])
-    expect_runs = sum(
-        1 for t in graded if any(
-            task.get("expect_mode") for task in eval_tasks.EXAM if task["id"] == t["id"]
-        )
-    )
     # 期望档位的题数：只在有期望档位的题里算分档准确率
     per_mode_runs = [
         r for t in graded
         for r in t["runs"]
         if any(task.get("expect_mode") for task in eval_tasks.EXAM if task["id"] == t["id"])
     ]
+    # 分子必须和分母同一口径：之前拿"全部 run 的 mode_ok"除以"有期望档位的 run 数"，
+    # 出现过 10/6 这种分子大于分母的荒谬行。
+    mode_hits = sum(1 for r in per_mode_runs if r["mode_ok"])
     return {
         "考了": len(graded),
         "跳过": len(report["tasks"]) - len(graded),
@@ -376,7 +373,18 @@ if __name__ == "__main__":
     if "--self-test" in args:
         sys.exit(1 if self_test() else 0)
 
-    only_ids = [args[i + 1] for i, a in enumerate(args) if a == "--only"]
+    # `--only T4 T7` 多题用法此前不生效：只认紧跟 --only 的第一个 id。
+    # 现在收集所有 --only 后面的非 flag 参数，直到下一个 flag 为止。
+    only_ids = []
+    i = 0
+    while i < len(args):
+        if args[i] == "--only":
+            i += 1
+            while i < len(args) and not args[i].startswith("--"):
+                only_ids.append(args[i])
+                i += 1
+        else:
+            i += 1
     n_runs = int(args[args.index("--runs") + 1]) if "--runs" in args else 1
     keep = "--keep-lessons" in args
     run_exam(only=set(only_ids) or None, runs=max(1, n_runs), keep_lessons=keep)

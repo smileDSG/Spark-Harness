@@ -25,6 +25,31 @@ SCAN_BASE = f"_自测扫描_{STAMP}"
 SCAN = f"{SCAN_BASE}.md"
 
 
+def _cleanup_residue(verbose: bool = False) -> list[str]:
+    """删掉本进程创建的两个自测文件。幂等，退出兜底与末尾都可以调。
+
+    为什么挂在 atexit：收尾原先只在 run_all 末尾跑，而 check() 在 pytest 下
+    首个失败就 raise 跳过末尾 —— 实测这样在 notes/ 里堆过 54 个残留，
+    把考卷 T2/T5 和真实对话都带偏（回答"A123 已完成"这种合成内容）。
+    """
+    from pathlib import Path
+    removed = []
+    for name in (TARGET, SCAN):
+        p = Path(tools.NOTES_ROOT) / name
+        if p.is_file():
+            try:
+                p.unlink()
+                removed.append(name)
+            except OSError as err:
+                if verbose:
+                    print(f"  删不掉 {name}（本机有文件锁）：请手动删除。{err}")
+    return removed
+
+
+import atexit
+atexit.register(_cleanup_residue)
+
+
 def check(name, got, want):
     ok = got == want
     _results.append((PASS if ok else FAIL, name))
@@ -197,20 +222,10 @@ def main():
     test_append()
     test_spec_cost()
 
-    # 清理测试文件
-    print("\n清理测试文件…")
-    from pathlib import Path
-    removed = []
-    for name in (TARGET, SCAN):
-        p = Path(tools.NOTES_ROOT) / name
-        if p.is_file():
-            try:
-                p.unlink()
-                removed.append(name)
-            except OSError as err:
-                print(f"  删不掉 {name}（本机有文件锁）：请手动删除。{err}")
+    # 清理测试文件（atexit 已兜底；这里只是把"已删除"打出来）
+    removed = _cleanup_residue(verbose=True)
     if removed:
-        print(f"  已删除：{', '.join(sorted(set(removed)))}")
+        print("\n已删除测试文件：" + ", ".join(sorted(set(removed))))
 
     passed = sum(1 for r, _ in _results if r == PASS)
     failed_n = sum(1 for r, _ in _results if r == FAIL)
