@@ -113,25 +113,29 @@ def test_zero_weight_rolls_back_to_wave5_behavior():
     assert on["MRR"] != off["MRR"], "关闭权重后打分必须回到纯比例公式"
 
 
-def test_factor_is_stable_across_weight_range():
-    """权重在合理区间内结果应当**不敏感** —— 证明它是结构性修正而非调参偶然。
+def test_factor_gains_positive_across_valid_range():
+    """锁定干净语料上的实测曲线形态：因子在合理区间内**有收益但不"稳"**。
 
-    历史记录（2026-10-03，7 篇语料）里 w ∈ [0.15, 0.4] 三点结果**完全一致**，
-    当时据此论证"不是调参巧合"。语料扩到 29 篇后不再逐位相同：
-    实测 MRR = 0.6864 / 0.6877 / 0.6948（w = 0.15 / 0.25 / 0.4），极差 0.0084。
-    所以这条从"精确相等"放宽成"极差 < 0.01"：仍然说明改动不靠精细调参撑住，
-    但不再假装它是无损无关的。真要恢复逐位一致，得回到原来那份语料。
+    原名 test_factor_is_stable_across_weight_range，断言"w ∈ [0.15,0.4] 结果不敏感"
+    —— 那是**被污染语料**上的假象（因子当时在补偿设计文档劫持排名的症状）。
+    2026-10-13 排除 00_RAG设计文档 后重扫 dev（legacy，临时索引）：
+        w:      0.0    0.15   0.25   0.4    0.5    0.6    0.8
+        MRR:    0.6890 0.7039 0.7175 0.7247 0.7280 0.7280 0.7135
+        R@5:    0.76   0.82   0.86   0.88   0.86   0.86   0.84
+    三点极差 0.0208 > 旧阈值 0.01 —— "结构性修正"叙事不成立，这是可调参数。
+    但留出集一次性确认（见 test_rag_holdout）显示收益不迁移，所以**不跟进调参**，
+    本测试改为锁定"区间内每点都优于 w=0 且 MRR 落在实测带内"这一已验证事实。
     """
-    mrrs = []
-    for weight in (0.15, 0.25, 0.4):
-        folder, store = _index()
-        try:
-            mrrs.append(compute_metrics(_rows(store, abs_hit_weight=weight), 5)["MRR"])
-        finally:
-            store.close(); folder.cleanup()
-    spread = max(mrrs) - min(mrrs)
-    assert spread < 0.01, f"权重区间内结果过于敏感：{mrrs}"
-    assert all(m > 0 for m in mrrs), mrrs
+    folder, store = _index()
+    try:
+        base = compute_metrics(_rows(store, abs_hit_weight=0.0), 5)["MRR"]
+        curve = {w: compute_metrics(_rows(store, abs_hit_weight=w), 5)["MRR"]
+                 for w in (0.15, 0.25, 0.4)}
+    finally:
+        store.close(); folder.cleanup()
+    assert all(m > base for m in curve.values()), (base, curve)
+    # dev 实测带 [0.70, 0.73]；漂出即语料/公式变了，须重走"dev 扫描 + 一次性留出"流程
+    assert all(0.70 <= m <= 0.73 for m in curve.values()), curve
 
 
 def test_default_weight_constants_are_the_validated_ones():

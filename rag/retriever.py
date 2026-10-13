@@ -36,6 +36,9 @@ from .models import SearchHit, tokenize
 _WS = re.compile(r"\s+")
 
 # legacy 打分中绝对命中因子的权重与指数（0 = 回到 Wave 5 纯比例打分）
+# 2026-10-13 冻结：排除设计文档后干净语料重扫，dev 收益 +0.0285 但留出集不迁移
+# （hold ΔMRR -0.0028，且随 w 增大不升反降）。0.25 仅保留为回滚路径兼容默认，
+# 不再调参；证据链见 progress Phase 113 与 test_rag_holdout/test_rag_rerank。
 ABS_HIT_WEIGHT = 0.25
 ABS_HIT_EXPONENT = 0.5
 

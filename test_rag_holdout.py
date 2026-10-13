@@ -101,20 +101,27 @@ def test_holdout_baseline_does_not_regress():
 
 
 def test_reranker_gain_is_smaller_on_holdout():
-    """诚实结论：绝对命中因子在留出集上的收益远小于开发集（过拟合迹象）。
+    """诚实结论：绝对命中因子的开发集收益**不迁移**到留出集（噪声带内 ≈ 0）。
 
     因子属于 legacy 打分路径（bm25 模式不叠加它），所以这里显式钉住
     scorer=legacy，测的才是因子本身，而不是蹭默认打分器的数字。
-    实测（2026-10-12，29 篇语料，legacy）：开发集 +0.0170，留出集 +0.0065
-    —— 缩水约 62%。这个测试把该结论固化，防止用开发集的漂亮数字为改动辩护。
+    实测记录：
+      - 2026-10-12（29 篇污染语料）：dev +0.0170，hold +0.0065 —— 当时判"缩水 62%"。
+      - 2026-10-13（排除设计文档后 28 篇，一次性确认）：dev +0.0285，hold **-0.0028**，
+        且 holdout MRR 随 w 增大不升反降（w=0/0.25/0.5 → 0.2380/0.2352/0.2292）。
+        旧语料上的"可迁移收益"有一部分是在补偿污染本身；清洗后因子只剩 dev 幻象。
+    因此断言从"hold 非负"改为"|hold| ≤ 1 条 query 的噪声带宽（1/18≈0.01）"，
+    并据此**冻结该因子**：ABS_HIT_WEIGHT 维持 0.25 仅作回滚路径的兼容默认，
+    不再投入调参（dev 曲线 0.4 见顶、0.5 候选被留出确认否决，证据链见 progress Phase 113）。
     """
     dev_delta = (_scores(RAG_EVAL_SET, scorer="legacy")["MRR"]
                  - _scores(RAG_EVAL_SET, scorer="legacy", abs_hit_weight=0.0)["MRR"])
     hold_delta = (_scores(HOLDOUT_SET, scorer="legacy")["MRR"]
                   - _scores(HOLDOUT_SET, scorer="legacy", abs_hit_weight=0.0)["MRR"])
     assert dev_delta > 0, "开发集应有正向收益"
-    assert hold_delta >= 0, "留出集收益不应为负"
-    # 留出集收益明显小于开发集（记录过拟合程度，但不强制具体比例）
+    assert abs(hold_delta) <= 0.01, (
+        f"留出集收益应停留在噪声带内（|Δ|≤0.01），实际 {hold_delta:+.4f} —— "
+        "若显著为正/负，说明语料或因子变了，需重走 dev 扫描 + 一次性留出确认")
     assert hold_delta < dev_delta, (dev_delta, hold_delta)
 
 
