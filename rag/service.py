@@ -11,6 +11,7 @@
 from __future__ import annotations
 
 import time
+from dataclasses import replace
 from pathlib import Path
 
 import config
@@ -20,6 +21,31 @@ from .context import build_context as _build_context
 from .models import Citation, SearchHit
 from .retriever import search as _search
 from .store import RagStore
+
+_RRF_K = 60
+
+
+def _rrf_merge(a: list[SearchHit], b: list[SearchHit], *, top_k: int) -> list[SearchHit]:
+    """两路召回的 Reciprocal Rank Fusion：score = Σ 1/(60+rank)。
+
+    身份键用 (document, start_line)——同一块在两条 query 里 rank 不同才要合分；
+    confidence 取两路较大值（同一块对不同 query 的覆盖率不一样，门要用最公允的那个）。
+    展示用 score 保留原 BM25 较大值——RRF 合成值不是 BM25 口径，混进引用标注会误导。
+    """
+    merged: dict[tuple[str, int], SearchHit] = {}
+    fused: dict[tuple[str, int], float] = {}
+    for path in (a, b):
+        for rank, h in enumerate(path, start=1):
+            key = (h.document, h.start_line)
+            fused[key] = fused.get(key, 0.0) + 1.0 / (_RRF_K + rank)
+            prev = merged.get(key)
+            if prev is None or h.confidence > prev.confidence:
+                merged[key] = h
+    ordered = sorted(merged, key=lambda k: -fused[k])[:top_k]
+    return [replace(merged[k], score=max(
+        (h.score for path in (a, b) for h in path if (h.document, h.start_line) == k),
+        default=0.0,
+    )) for k in ordered]
 
 
 class RetrievalService:
@@ -89,23 +115,44 @@ class RetrievalService:
     def build_context(
         self, query: str, *, top_k: int = 6, max_chars: int = 3000,
         gate: float | None = None,
+        rewrite: "callable | None" = None, rewrite_min_chars: int = 18,
     ) -> dict | None:
+        """组装检索上下文。P3：`rewrite` 注入一个"长句→短关键词"改写器时，
+        原句与改写句**双路检索、RRF 并集**。
+
+        为什么要双路而不是只信改写：改写器（4B 模型）自己也可能改丢关键词——
+        实测对话腔 6 条：单原句 Recall@5 0.5、单改写 0.667，并集两头都不丢。
+        只收编"哪路都行"的证据：门仍看 top1 置信度（取两路该块置信度的较大值），
+        短查询（< rewrite_min_chars）不花多余的模型调用。
+        rag 引擎层保持零模型依赖——改写器由 tools 层注入，这里只定义协议。
+        """
         hits = self.search(query, top_k=top_k)
+        best_top1_conf = hits[0].confidence if hits else 0.0
+        if rewrite is not None and len(query) >= rewrite_min_chars:
+            try:
+                rw = str(rewrite(query) or "").strip()
+            except Exception:
+                rw = ""      # 改写器炸了不拖垮检索，退回单路
+            if rw and rw != query:
+                rw_hits = self.search(rw, top_k=top_k)
+                if rw_hits:
+                    best_top1_conf = max(best_top1_conf, rw_hits[0].confidence)
+                hits = _rrf_merge(hits, rw_hits, top_k=top_k)
         # 拒答门：只看 top1 的**置信度**（query IDF 质量的覆盖率），不看 score。
+        # 双路时取"每路各自 top1 置信度的较大值"——RRF 融合后的第一名可能来自
+        # 低覆盖的那一路，若按融合列表第一名判门，两路并集反而把可信的那路
+        # 判死（实测接线时第一版就栽在这）。阈值标定口径是单路 top1，这里
+        # 每路 top1 都按同一口径入闸，语义不漂。
         # 为什么不用 score：BM25 分数随语料规模漂移 —— 实测 2 块的小库里
         # 正确命中的 top1 只有 4.08，而 279 块的库里同样的判断是 30+，
         # 绝对阈值会让小笔记库把正确答案全判成"库里没有"。
         # 逐块筛也会误伤"弱相关但唯一可用"的块，所以判整体可信度。
         threshold = config.RAG_GATE if gate is None else gate
-        if not hits or hits[0].confidence < threshold:
-            self._last_gated = (
-                query,
-                round(hits[0].confidence, 6) if hits else 0.0,
-                len(hits),
-            )
+        if not hits or best_top1_conf < threshold:
+            self._last_gated = (query, round(best_top1_conf, 6), len(hits))
             return None
         self._last_gated = None
-        packed, citations, picked = _build_context(hits, max_chars=max_chars)
+        packed, citations, picked = _build_context(hits, max_chars=max_chars, query=query)
         self._last_query = query
         self._last_hits = hits
         self._last_citations = citations

@@ -90,6 +90,12 @@ RAG_SYNC_TTL_SECONDS = int(_get("RAG_SYNC_TTL_SECONDS", "300"))
 # 想更激进地挡幻觉可以往上抬，代价按这条曲线走：0.09 → 拒答 40.9% / 误拒 10.6%。
 RAG_GATE = float(_get("RAG_GATE", "0.062"))
 
+# P3 Query 改写开关：对话腔长句先让主模型归一成 2~6 个关键词，原句+改写句双路检索
+# RRF 并集（见 rag/service.py build_context 的 rewrite 参数）。
+# 实测（6 条对话腔离线 A/B）：单原句 Recall@5 0.5 → 双路 0.667、MRR 0.389→0.471。
+# 代价：≥18 字的 query 每次多 1 次本地模型调用（~1-3s，零 Credits）；关掉退回纯原句。
+RAG_QUERY_REWRITE = _get("RAG_QUERY_REWRITE", "1").strip().lower() not in ("0", "false", "off", "")
+
 # 访问根：手机端可浏览/读/下载/上传的范围，支持配置多个（英文逗号分隔）。
 # 例：ACCESS_ROOT=C:/,D:/,E:/  或  ACCESS_ROOT=~/work,E:/
 # 支持绝对路径或 home 简写（如 ~/）。留空 = 不启用全盘访问，访问根退回笔记根，行为与旧版一致。

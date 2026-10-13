@@ -36,6 +36,7 @@ from datetime import datetime
 from pathlib import Path
 
 import config
+import model_client
 import rag
 import skill_store
 import python_runtime
@@ -460,6 +461,26 @@ def tool_search_files(keyword, max_results=10, dir="", regex=False):
     return result
 
 
+_QUERY_REWRITE_PROMPT = (
+    "把下面的用户问题改写成适合关键词检索的短查询：只保留 2~6 个核心词，"
+    "用空格分隔，去掉疑问词、代词和客套话。只输出短查询本身。\n"
+    "用户问题：{q}"
+)
+
+
+def _rewrite_query(q):
+    """P3 改写器：本地主模型一次性归一。失败返回空串，service 层自动退回单路。"""
+    if not getattr(config, "RAG_QUERY_REWRITE", True):
+        return ""
+    try:
+        out = model_client.chat(
+            [{"role": "user", "content": _QUERY_REWRITE_PROMPT.format(q=q)}]
+        )
+    except Exception:
+        return ""
+    return (out.get("text") or "").strip().splitlines()[0][:60] if out.get("text") else ""
+
+
 def tool_rag_search(query, max_results=6):
     """在本地笔记知识库里做词面+n-gram 的 BM25 检索，返回带出处（文件名+行号）的片段。
 
@@ -474,7 +495,8 @@ def tool_rag_search(query, max_results=6):
         top_k = int(max_results)
     except (TypeError, ValueError):
         top_k = 6
-    result = rag.get_default_service().build_context(str(query), top_k=top_k, max_chars=3000)
+    result = rag.get_default_service().build_context(
+        str(query), top_k=top_k, max_chars=3000, rewrite=_rewrite_query)
     if not result:
         return ("没有在笔记库里找到足以支撑回答的内容（已按 BM25 词面检索并做了可信度判断，"
                 "低于阈值的命中不予采用）。可以换个更接近笔记用词的说法，或用 search_files 按关键词搜索。")
