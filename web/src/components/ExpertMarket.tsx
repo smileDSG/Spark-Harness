@@ -1,9 +1,19 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { ExpertInfo, fetchExperts } from "../api";
 import { expertHint } from "../labels";
+import CapabilityTabs from "./CapabilityTabs";
 
 function errMsg(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
+}
+
+function expertCategory(expert: ExpertInfo): string {
+  const text = `${expert.id} ${expert.name} ${expert.description} ${expert.skills.join(" ")}`.toLowerCase();
+  if (/code|dev|debug|开发|代码|工程/.test(text)) return "开发工程";
+  if (/research|search|study|研究|资料|调研/.test(text)) return "资料研究";
+  if (/write|content|文案|写作|创作/.test(text)) return "写作创作";
+  if (/note|笔记|文档|记录/.test(text)) return "笔记管理";
+  return "通用助手";
 }
 
 /**
@@ -17,6 +27,8 @@ export default function ExpertMarket() {
   const [def, setDef] = useState<string>("");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [query, setQuery] = useState("");
+  const [category, setCategory] = useState("全部");
 
   const refresh = useCallback(async () => {
     setBusy(true);
@@ -36,22 +48,38 @@ export default function ExpertMarket() {
     void refresh();
   }, [refresh]);
 
+  const categories = useMemo(
+    () => ["全部", ...new Set(experts.map(expertCategory))],
+    [experts],
+  );
+
+  const filtered = useMemo(() => {
+    const q = query.trim().toLowerCase();
+    return experts.filter((expert) =>
+      (category === "全部" || expertCategory(expert) === category) &&
+      (!q || `${expert.name} ${expert.description} ${expert.skills.join(" ")}`.toLowerCase().includes(q)),
+    );
+  }, [experts, query, category]);
+
   const renderExpert = (x: ExpertInfo) => (
     <article className="skill-card" key={x.id}>
       <div className="skill-card-head">
         <span className="skill-card-name">{x.name}</span>
-        <span className={"skill-badge " + (x.id === def ? "builtin" : "")}>
-          {x.id === def ? "推荐" : "可选"}
-        </span>
+        {x.id === def && <span className="skill-badge builtin">默认</span>}
       </div>
       <p className="skill-card-desc">{expertHint(x) || x.description}</p>
+      <div className="expert-category">{expertCategory(x)}</div>
     </article>
   );
 
   return (
-    <section className="skill-market" aria-label="助手">
+    <section className="skill-market expert-market" aria-label="专家">
+      <CapabilityTabs active="experts" />
       <header className="skill-market-head">
-        <h2>可以交给谁</h2>
+        <div>
+          <h2>专家库</h2>
+          <p className="market-subtitle">按擅长方向挑选助手</p>
+        </div>
         <button type="button" onClick={() => void refresh()} disabled={busy}>
           刷新
         </button>
@@ -59,15 +87,37 @@ export default function ExpertMarket() {
 
       {error && <div className="error-banner">{error}</div>}
 
-      <p className="skill-install-hint">
-        不同的助手擅长的事不一样。在聊天页上方的「帮我做」里选一个，
-        接下来的提问就会交给它。不选也可以，笔记管家什么都会一点。
-      </p>
-
       <div className="skill-market-list">
-        <div className="skill-group-title">共 {experts.length} 位</div>
-        {experts.length === 0 && <p className="skill-empty">暂时没有可选的助手。</p>}
-        {experts.map(renderExpert)}
+        <div className="market-tools">
+          {experts.length > 4 && (
+            <div className="market-search">
+              <input
+                value={query}
+                onChange={(event) => setQuery(event.target.value)}
+                placeholder="搜索专家"
+                aria-label="搜索专家"
+              />
+            </div>
+          )}
+          {categories.length > 2 && (
+            <div className="market-filters" role="group" aria-label="专家分类">
+              {categories.map((item) => (
+                <button
+                  key={item}
+                  type="button"
+                  aria-pressed={category === item}
+                  className={category === item ? "active" : ""}
+                  onClick={() => setCategory(item)}
+                >
+                  {item}
+                </button>
+              ))}
+            </div>
+          )}
+        </div>
+        <div className="market-result-count" aria-live="polite">找到 {filtered.length} 位专家</div>
+        {filtered.length === 0 && <p className="skill-empty">没有符合条件的专家。</p>}
+        <div className="expert-grid">{filtered.map(renderExpert)}</div>
       </div>
     </section>
   );

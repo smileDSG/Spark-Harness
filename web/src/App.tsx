@@ -140,6 +140,9 @@ export default function App() {
     if (route === "memories") {
       return <Workspace user={user as AuthUser} onLogout={handleLogout} forcePanel="memories" />;
     }
+    if (route === "knowledge") {
+      return <Workspace user={user as AuthUser} onLogout={handleLogout} forcePanel="knowledge" />;
+    }
     return <MobileChat user={user as AuthUser} onLogout={handleLogout} />;
   }
 

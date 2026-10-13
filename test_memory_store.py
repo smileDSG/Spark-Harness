@@ -184,6 +184,30 @@ def test_memory_search_ignores_common_question_words(tmp_path, monkeypatch):
     assert memory_store.search("alice", "")
 
 
+def test_memory_search_bm25_prefers_rare_term(tmp_path, monkeypatch):
+    """共享 BM25：稀有词命中应压过高频词命中——朴素命中计数(naive)做不到这点。
+
+    语料里 "tea" 出现在 3 条高 importance 记忆、"peanut" 只在 1 条低 importance 记忆。
+    查询 "tea peanut" 下，naive 计数二者都命中 1 词 → 靠 importance 会把 tea 条排前；
+    BM25 给稀有词 peanut 高 IDF → 即便 importance 更低，含 peanut 的条也排第一。
+    """
+    monkeypatch.setattr(memory_store, "DB_FILE", tmp_path / "memory.db")
+    common = []
+    for i, key in enumerate(("t1", "t2", "t3")):
+        common.append(memory_store.save(_item(
+            key=key, content=f"user likes tea variant {i}", importance=0.9,
+        )))
+    rare = memory_store.save(_item(
+        key="allergy", content="peanut allergy warning", importance=0.2,
+    ))
+    results = memory_store.search("alice", "tea peanut", limit=5)
+    ids = [item.id for item in results]
+    # 稀有词命中排第一（证明用了 IDF 加权，而非朴素命中数）
+    assert ids[0] == rare.id
+    # 高频词命中仍在结果里，只是被排在后面
+    assert any(item.id in {c.id for c in common} for item in results[1:])
+
+
 def test_memory_search_ties_do_not_depend_on_insert_order(tmp_path, monkeypatch):
     monkeypatch.setattr(memory_store, "_now", lambda: "2026-09-27T00:00:00")
     orders = []

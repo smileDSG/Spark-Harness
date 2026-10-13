@@ -23,15 +23,34 @@ const RUN_STATUS: Record<string, string> = {
   error: "失败",
 };
 
+function scheduleLabel(schedule: string): string {
+  const daily = /^daily:(\d{2}:\d{2})$/.exec(schedule);
+  if (daily) return `每天 ${daily[1]}`;
+
+  const interval = /^every:(\d+)$/.exec(schedule);
+  if (interval) return `每隔 ${interval[1]} 分钟`;
+
+  return schedule;
+}
+
+function runTimeLabel(value: string | null): string {
+  return value ? value.slice(5, 16) : "尚未运行";
+}
+
 export default function Automations() {
   const [items, setItems] = useState<AutomationItem[]>([]);
   const [error, setError] = useState("");
   const [name, setName] = useState("");
   const [prompt, setPrompt] = useState("");
-  const [schedule, setSchedule] = useState("daily:09:00");
+  const [scheduleMode, setScheduleMode] = useState<"daily" | "every">("daily");
+  const [dailyTime, setDailyTime] = useState("09:00");
+  const [intervalMinutes, setIntervalMinutes] = useState("60");
   const [busy, setBusy] = useState(false);
   const [runsFor, setRunsFor] = useState<number | null>(null);
   const [runs, setRuns] = useState<AutomationRun[]>([]);
+
+  const schedule = scheduleMode === "daily" ? `daily:${dailyTime}` : `every:${intervalMinutes}`;
+  const validInterval = /^\d{1,6}$/.test(intervalMinutes) && Number(intervalMinutes) >= 1;
 
   const reload = useCallback(() => {
     fetchAutomations().then(setItems).catch((e) => setError(String(e?.message ?? e)));
@@ -102,6 +121,10 @@ export default function Automations() {
       setError("名称和提示词都不能为空");
       return;
     }
+    if (scheduleMode === "every" && !validInterval) {
+      setError("执行间隔至少为 1 分钟");
+      return;
+    }
     setBusy(true);
     try {
       await createAutomation({ name: name.trim(), prompt: prompt.trim(), schedule: schedule.trim() });
@@ -117,85 +140,173 @@ export default function Automations() {
 
   return (
     <div className="automations">
-      <section className="auto-create">
-        <h3>新建自动化</h3>
-        <p className="auto-hint">
-          到点后用你的账号、你的工作根、同一套预算门执行一次提示词。
-          调度支持 <code>every:分钟</code>（如 every:60）或 <code>daily:时:分</code>（如 daily:09:00）。
-        </p>
-        <input
-          placeholder="名称（如：每日早报）"
-          value={name}
-          onChange={(e) => setName(e.target.value)}
-        />
-        <textarea
-          placeholder="到点要做什么（提示词），如：把今天改过的笔记整理成一段早报"
-          rows={3}
-          value={prompt}
-          onChange={(e) => setPrompt(e.target.value)}
-        />
-        <input
-          placeholder="every:60 或 daily:09:00"
-          value={schedule}
-          onChange={(e) => setSchedule(e.target.value)}
-        />
-        <button className="auto-create-btn" onClick={create} disabled={busy}>
-          {busy ? "处理中…" : "创建"}
-        </button>
-      </section>
-
-      {error && <div className="auto-error">{error}</div>}
-
-      <section className="auto-list">
-        {items.length === 0 && (
-          <p className="auto-empty">还没有自动化。上面建一个，到点自动执行。</p>
-        )}
-        {items.map((item) => (
-          <div className="auto-item" key={item.id}>
-            <div className="auto-item-head">
-              <strong>{item.name}</strong>
-              <span className={"auto-state" + (item.enabled ? " on" : "")}>
-                {item.enabled ? "已启用" : "已停用"}
-              </span>
+      <div className="auto-page">
+        <form
+          className="auto-create"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void create();
+          }}
+        >
+          <div className="auto-create-head">
+            <div>
+              <h2>新建定时任务</h2>
+              <p>设置要做的事和执行时间，到点后会自动运行。</p>
             </div>
-            <div className="auto-schedule">
-              调度 <code>{item.schedule}</code>
-              {item.next_run_at && <span> · 下次 {item.next_run_at.slice(5, 16)}</span>}
-              {item.last_run_at && <span> · 上次 {item.last_run_at.slice(5, 16)}</span>}
-              <span> · 已跑 {item.run_count} 次</span>
-            </div>
-            <div className="auto-prompt">{item.prompt}</div>
-            <div className="auto-actions">
-              <button onClick={() => toggle(item)} disabled={busy}>
-                {item.enabled ? "停用" : "启用"}
-              </button>
-              <button onClick={() => runNow(item)} disabled={busy}>立即跑一次</button>
-              <button onClick={() => showRuns(item)}>
-                {runsFor === item.id ? "收起历史" : "运行历史"}
-              </button>
-              <button className="auto-danger" onClick={() => remove(item)} disabled={busy}>
-                删除
-              </button>
-            </div>
-            {runsFor === item.id && (
-              <ul className="auto-runs">
-                {runs.length === 0 && <li className="auto-empty">还没有运行记录</li>}
-                {runs.map((r) => (
-                  <li key={r.id}>
-                    <span className={"auto-run-status auto-run-" + r.status}>
-                      {RUN_STATUS[r.status] ?? r.status}
-                    </span>
-                    <span>{r.started_at.slice(5, 16)}</span>
-                    <span className="auto-run-text">
-                      {r.error || r.answer_preview || ""}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-            )}
           </div>
-        ))}
-      </section>
+
+          <div className="auto-fields">
+            <label className="auto-field">
+              <span>任务名称</span>
+              <input
+                placeholder="例如：每日早报"
+                value={name}
+                onChange={(event) => setName(event.target.value)}
+                autoComplete="off"
+              />
+            </label>
+
+            <div className="auto-field">
+              <span>执行频率</span>
+              <div className="auto-schedule-controls">
+                <div className="auto-schedule-modes" role="group" aria-label="执行频率">
+                  <button
+                    type="button"
+                    aria-pressed={scheduleMode === "daily"}
+                    className={scheduleMode === "daily" ? "active" : ""}
+                    onClick={() => setScheduleMode("daily")}
+                  >
+                    每天
+                  </button>
+                  <button
+                    type="button"
+                    aria-pressed={scheduleMode === "every"}
+                    className={scheduleMode === "every" ? "active" : ""}
+                    onClick={() => setScheduleMode("every")}
+                  >
+                    间隔
+                  </button>
+                </div>
+                {scheduleMode === "daily" ? (
+                  <input
+                    className="auto-time-input"
+                    type="time"
+                    aria-label="每天执行时间"
+                    value={dailyTime}
+                    onChange={(event) => setDailyTime(event.target.value)}
+                  />
+                ) : (
+                  <div className="auto-interval-control">
+                    <input
+                      type="number"
+                      min="1"
+                      max="999999"
+                      step="1"
+                      aria-label="间隔分钟数"
+                      value={intervalMinutes}
+                      onChange={(event) => setIntervalMinutes(event.target.value)}
+                    />
+                    <span>分钟</span>
+                  </div>
+                )}
+              </div>
+              <small>{scheduleMode === "daily" ? "按本地时间每天运行一次" : "按设定的分钟间隔重复运行"}</small>
+            </div>
+
+            <label className="auto-field auto-field-wide">
+              <span>执行内容</span>
+              <textarea
+                placeholder="例如：把今天新增和修改的笔记整理成一段早报"
+                rows={4}
+                value={prompt}
+                onChange={(event) => setPrompt(event.target.value)}
+              />
+            </label>
+          </div>
+
+          <div className="auto-create-foot">
+            <span>任务会使用当前账号和工作目录运行。</span>
+            <button className="auto-create-btn" type="submit" disabled={busy || !name.trim() || !prompt.trim() || (scheduleMode === "every" && !validInterval)}>
+              {busy ? "处理中…" : "创建任务"}
+            </button>
+          </div>
+        </form>
+
+        {error && <div className="auto-error" role="alert">{error}</div>}
+
+        <section className="auto-list" aria-label="定时任务列表">
+          <header className="auto-list-head">
+            <div>
+              <h2>任务列表</h2>
+              <span>{items.length} 项</span>
+            </div>
+            <button className="auto-refresh" type="button" onClick={reload}>刷新</button>
+          </header>
+
+          {items.length === 0 && (
+            <div className="auto-empty">
+              <strong>还没有定时任务</strong>
+              <span>创建后，任务会按设定时间自动运行。</span>
+            </div>
+          )}
+
+          {items.map((item) => (
+            <article className="auto-item" key={item.id}>
+              <div className="auto-item-head">
+                <div className="auto-item-title">
+                  <h3>{item.name}</h3>
+                  <span className="auto-schedule">{scheduleLabel(item.schedule)}</span>
+                </div>
+                <span className={"auto-state" + (item.enabled ? " on" : "")}>
+                  {item.enabled ? "已启用" : "已停用"}
+                </span>
+              </div>
+
+              <p className="auto-prompt">{item.prompt}</p>
+
+              <div className="auto-item-meta">
+                <span><b>下次运行</b>{runTimeLabel(item.next_run_at)}</span>
+                <span><b>上次运行</b>{runTimeLabel(item.last_run_at)}</span>
+                <span><b>运行次数</b>{item.run_count}</span>
+              </div>
+
+              <div className="auto-actions">
+                <button type="button" onClick={() => toggle(item)} disabled={busy}>
+                  {item.enabled ? "停用" : "启用"}
+                </button>
+                <button className="auto-run-button" type="button" onClick={() => void runNow(item)} disabled={busy}>
+                  立即运行
+                </button>
+                <button
+                  type="button"
+                  aria-expanded={runsFor === item.id}
+                  onClick={() => void showRuns(item)}
+                >
+                  {runsFor === item.id ? "收起记录" : "运行记录"}
+                </button>
+                <button className="auto-danger" type="button" onClick={() => void remove(item)} disabled={busy}>
+                  删除
+                </button>
+              </div>
+
+              {runsFor === item.id && (
+                <ul className="auto-runs">
+                  {runs.length === 0 && <li className="auto-empty">还没有运行记录</li>}
+                  {runs.map((run) => (
+                    <li key={run.id}>
+                      <span className={"auto-run-status auto-run-" + run.status}>
+                        {RUN_STATUS[run.status] ?? run.status}
+                      </span>
+                      <time>{run.started_at.slice(5, 16)}</time>
+                      <span className="auto-run-text">{run.error || run.answer_preview || "暂无结果"}</span>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </article>
+          ))}
+        </section>
+      </div>
     </div>
   );
 }

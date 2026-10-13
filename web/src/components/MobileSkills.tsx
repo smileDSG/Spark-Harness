@@ -20,7 +20,7 @@ export default function MobileSkills({ user }: Props) {
           返回对话
         </button>
         <div className="mfiles-title">
-          扩展能力<small>（{user.username}）</small>
+          技能<small>（{user.username}）</small>
         </div>
       </header>
       <div className="mskills-body">

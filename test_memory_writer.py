@@ -47,6 +47,25 @@ def test_explicit_fact_keeps_user_quote_but_not_tool_preview():
         assert memory_writer.extract(user_text=text, **base) == []
 
 
+def test_explicit_pending_memory_request_is_saved_even_if_agent_stops_early():
+    text = "请保存一条待审核的长期记忆：本轮 QA 测试期间请使用简体中文回复。这是临时测试偏好，之后会删除。"
+    for stopped_by in ("done", "budget_guard"):
+        candidates = memory_writer.extract(
+            owner_id="alice", session_id="s1", run_id="r1",
+            user_text=text, stopped_by=stopped_by,
+        )
+        assert len(candidates) == 1
+        assert candidates[0].content == "本轮 QA 测试期间请使用简体中文回复。这是临时测试偏好，之后会删除"
+        assert candidates[0].metadata["source_text"] == text
+        assert candidates[0].tags == ["explicit_fact", "explicit_save_request"]
+
+    sensitive = "请保存一条待审核的长期记忆：我的密码是 secret123"
+    assert memory_writer.extract(
+        owner_id="alice", session_id="s1", run_id="r1",
+        user_text=sensitive, stopped_by="budget_guard",
+    ) == []
+
+
 def test_run_candidate_requires_review_before_cross_session_recall(tmp_path, monkeypatch):
     monkeypatch.setattr(memory_store, "DB_FILE", tmp_path / "memory.db")
     monkeypatch.setattr(checkpoint_store, "DB_FILE", tmp_path / "runs.db")

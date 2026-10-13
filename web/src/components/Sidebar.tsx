@@ -1,4 +1,4 @@
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { AuthUser, SessionInfo } from "../api";
 
 interface Props {
@@ -51,9 +51,8 @@ export default function Sidebar({
   open,
   route,
 }: Props) {
-  // 「更多」默认收起：普通用户第一眼不该看到技能包/连接器这类东西。
-  const [moreOpen, setMoreOpen] = useState(false);
   const groups = useMemo(() => groupSessions(sessions), [sessions]);
+  const capabilitiesActive = ["experts", "skills", "connectors"].includes(route);
 
   return (
     <aside className={"sidebar" + (open ? " open" : "")}>
@@ -61,7 +60,7 @@ export default function Sidebar({
         <div className="brand-dot" data-online={online} />
         <div>
           <div className="brand-name">Spark 笔记管家</div>
-          <div className="brand-sub">{online ? "可以用了" : "还没连上，暂时不能提问"}</div>
+          <div className="brand-sub">本地 AI 助手</div>
         </div>
       </div>
 
@@ -72,40 +71,38 @@ export default function Sidebar({
         <span className="nav-ico">＋</span> 开始新对话
       </button>
 
-      <nav className="nav-list">
+      <nav className="nav-list" aria-label="工作区">
+        <div className="nav-section-label">空间</div>
         <button
-          className={"nav-item" + (route === "files" ? " active" : "")}
-          onClick={() => (window.location.hash = "#/files")}
+          className={"nav-item" + (route === "knowledge" ? " active" : "")}
+          onClick={() => (window.location.hash = "#/knowledge")}
         >
-          <span className="nav-ico" aria-hidden>▤</span> 我的文件
+          <span className="nav-ico" aria-hidden>▤</span> 项目知识
         </button>
         <button
           className={"nav-item" + (route === "memories" ? " active" : "")}
           onClick={() => (window.location.hash = "#/memories")}
         >
-          <span className="nav-ico" aria-hidden>◈</span> 它记住了什么
+          <span className="nav-ico" aria-hidden>◈</span> 记忆
         </button>
+
+        <div className="nav-section-label nav-section-spaced">助手能力</div>
         <button
-          className={"nav-item" + (route === "skills" ? " active" : "")}
-          onClick={() => (window.location.hash = "#/skills")}
+          className={"nav-item" + (capabilitiesActive ? " active" : "")}
+          onClick={() => (window.location.hash = "#/experts")}
         >
-          <span className="nav-ico" aria-hidden>◫</span> 扩展能力
-        </button>
-        <button
-          className={"nav-item" + (route === "connectors" ? " active" : "")}
-          onClick={() => (window.location.hash = "#/connectors")}
-        >
-          <span className="nav-ico" aria-hidden>⇄</span> 外部服务
+          <span className="nav-ico" aria-hidden>◇</span> 能力中心
         </button>
         <button
           className={"nav-item" + (route === "automations" ? " active" : "")}
           onClick={() => (window.location.hash = "#/automations")}
         >
-          <span className="nav-ico" aria-hidden>⏰</span> 自动化
+          <span className="nav-ico" aria-hidden>◷</span> 定时任务
         </button>
       </nav>
 
       <div className="session-list">
+        <div className="session-list-title">最近对话</div>
         {sessions.length === 0 && (
           <div className="empty">
             还没有聊天记录
@@ -117,44 +114,19 @@ export default function Sidebar({
           <div className="session-group" key={g.label}>
             <div className="session-group-label">{g.label}</div>
             {g.items.map((s) => (
-              <div
+              <button
+                type="button"
                 key={s.id}
                 className={"session-item" + (s.id === currentId ? " active" : "")}
                 onClick={() => onPick(s.id)}
                 title={s.title || "未命名对话"}
+                aria-current={s.id === currentId ? "page" : undefined}
               >
                 {s.title || "未命名对话"}
-              </div>
+              </button>
             ))}
           </div>
         ))}
-      </div>
-
-      {/* 技术相关的都收在这儿，默认收起 */}
-      <div className="nav-advanced">
-        <button
-          className="nav-advanced-toggle"
-          onClick={() => setMoreOpen((v) => !v)}
-          aria-expanded={moreOpen}
-        >
-          <span>{moreOpen ? "▾" : "▸"}</span> 更多设置
-        </button>
-        {moreOpen && (
-          <div className="nav-advanced-body">
-            <button
-              className={"nav-item sub" + (route === "experts" ? " active" : "")}
-              onClick={() => (window.location.hash = "#/experts")}
-            >
-              <span className="nav-ico" aria-hidden>◇</span> 可以交给谁
-            </button>
-            <button
-              className={"nav-item sub" + (route === "skills" ? " active" : "")}
-              onClick={() => (window.location.hash = "#/skills")}
-            >
-              <span className="nav-ico" aria-hidden>◫</span> 装更多能力
-            </button>
-          </div>
-        )}
       </div>
 
       <div className="sidebar-user">

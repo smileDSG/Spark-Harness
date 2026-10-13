@@ -1,96 +1,74 @@
-"""组件⑤ 的排队闸门 + 全局兜底测试（进程内跑的，方便故意造异常）。
+"""组件⑤：排队闸门（满→429）+ 全局兜底（异常→500 不泄漏堆栈）的 pytest 测试。
 
-运行：python test_gate.py
+历史：本文件原是手写 `python test_gate.py` 集成脚本，引用 threading.Semaphore 时代的
+`main._gpu_gate`，并在模块 import 期直接 `client.post("/agent", ...)` 打真模型。架构已
+迁移到 `main._worker_supervisor = WorkerSupervisor(max_workers=1, max_queue=1)`，旧符号
+不存在、旧写法又会在收集阶段就发真实请求，所以重写成隔离的 pytest 用例：
+
+* 用 `dependency_overrides[require_user]` 过门禁，不碰真实账号体系；
+* 把重活（`_run_agent_request` / `submit`）mock 掉，绝不打模型、不占显卡；
+* 只锁两条契约：队列满 → 429 超时话术；未预期异常 → 统一 500 且不把堆栈/内部信息甩给用户。
+
+跑法：python -m pytest -q test_gate.py
 """
 
-import threading
-
+import pytest
 from fastapi.testclient import TestClient
 
-import agent_loop
-import config
 import errors
 import main
+from worker_supervisor import SupervisorQueueFull
 
 
-def line(title):
-    print("\n" + "#" * 56)
-    print("#", title)
-    print("#" * 56)
+@pytest.fixture()
+def client():
+    """过门禁的临时客户端：给 require_user 塞一个固定用户，用完还原 overrides。"""
+    original = dict(main.app.dependency_overrides)
+    main.app.dependency_overrides[main.require_user] = lambda: {
+        "id": 1, "username": "alice",
+    }
+    try:
+        yield TestClient(main.app, raise_server_exceptions=False)
+    finally:
+        main.app.dependency_overrides.clear()
+        main.app.dependency_overrides.update(original)
 
 
-client = TestClient(main.app, raise_server_exceptions=False)
+def test_agent_idle_gate_serves_normally(client, monkeypatch):
+    """闸门空闲：/agent 正常排队执行并回 200（结果由替身给出，不跑真模型）。"""
+    monkeypatch.setattr(
+        main, "_run_agent_request",
+        lambda req, user, **kw: {"answer": "笔记目录里有 计划.md。", "session_id": "s1"},
+    )
+    resp = client.post("/agent", json={"text": "笔记目录里有哪些文件？"})
+    assert resp.status_code == 200
+    assert "计划.md" in resp.json()["answer"]
 
 
-# ---------- 1. 正常请求 ----------
-line("1. 正常请求（闸门空闲时）")
-resp = client.post("/agent", json={"text": "笔记目录里有哪些文件？"})
-print("状态码：", resp.status_code)
-print("回答：", resp.json().get("answer", "")[:80])
+def test_agent_queue_full_returns_429_timeout(client, monkeypatch):
+    """闸门满：submit 抛 SupervisorQueueFull → 处理器映射成 429 超时话术。"""
+    def _full(fn, *, timeout=None, **kw):
+        raise SupervisorQueueFull("任务队列已满")
 
-
-# ---------- 2. 闸门被占住 → 应返回 429 ----------
-line("2. 闸门被占住（模拟另一个请求正在推理）")
-origin_wait = config.QUEUE_WAIT_SECONDS
-config.QUEUE_WAIT_SECONDS = 0            # 不等了，立刻给结论
-main._gpu_gate.acquire()                 # 假装有人正在占用显卡
-try:
+    monkeypatch.setattr(main._worker_supervisor, "submit", _full)
     resp = client.post("/agent", json={"text": "你好"})
-    print("状态码：", resp.status_code, "（429 = 正在忙，请你稍后重试）")
-    print("提示：", resp.json().get("detail"))
-finally:
-    main._gpu_gate.release()
-    config.QUEUE_WAIT_SECONDS = origin_wait
+    assert resp.status_code == 429
+    # 话术来自 errors.MSG_QUEUE_TIMEOUT（"排队等待超过 {seconds} 秒…"），明确让用户稍后重试
+    assert "排队等待超过" in resp.json()["detail"]
 
 
-# ---------- 3. 闸门释放后又能正常服务 ----------
-line("3. 闸门释放后，服务恢复正常")
-resp = client.post("/agent", json={"text": "读书笔记.md 的第一条收获是什么？"})
-print("状态码：", resp.status_code)
-print("回答：", resp.json().get("answer", "")[:100])
+def test_agent_unexpected_error_returns_500_without_leaking(client, monkeypatch):
+    """未预期异常：全局兜底转成统一 500，绝不把堆栈或异常原文甩给用户。"""
+    canary = "SECRET_CANARY_db_password_12345"
 
+    def _boom(req, user, **kw):
+        raise RuntimeError(canary)
 
-# ---------- 4. 全局兜底：故意让内部炸一个异常 ----------
-line("4. 全局兜底（把 agent_loop.run 换成会爆炸的函数）")
-origin_run = agent_loop.run
-
-
-def boom(*args, **kwargs):
-    raise RuntimeError("故意炸一个，看看兜底接不接得住")
-
-
-agent_loop.run = boom
-try:
+    # worker 线程里的异常会经 handle.wait() 原样重抛（见 worker_supervisor.wait），
+    # /agent 的 try 只收 Model/Session/Checkpoint 错，RuntimeError 逃逸到全局处理器。
+    monkeypatch.setattr(main, "_run_agent_request", _boom)
     resp = client.post("/agent", json={"text": "你好"})
-    print("状态码：", resp.status_code, "（500 = 服务内部出错）")
-    print("返回给用户的内容：", resp.json().get("detail"))
-    print("（注意：没有把 Python 堆栈甩给用户，堆栈只打在服务端日志里）")
-finally:
-    agent_loop.run = origin_run
-
-
-# ---------- 5. 并发压一下：两个请求同时打 ----------
-line("5. 两个请求同时打进来（应该被闸门串行化，不会把显卡干爆）")
-results = []
-
-
-def hit(text):
-    r = client.post("/agent", json={"text": text})
-    results.append((text, r.status_code, r.json().get("answer", "")[:40] if r.status_code == 200 else r.json()))
-
-
-threads = [
-    threading.Thread(target=hit, args=("念一下计划.md 的目标是什么",)),
-    threading.Thread(target=hit, args=("念一下今日结论.md 写了什么",)),
-]
-for t in threads:
-    t.start()
-for t in threads:
-    t.join()
-
-for text, code, answer in results:
-    print(f"  「{text[:14]}…」→ {code}  {answer}")
-
-print("\n说明：两个请求都拿到 200，说明闸门把它们排队处理了；没有 429 说明等待没超时。")
-
-line("测试结束")
+    assert resp.status_code == 500
+    assert resp.json()["detail"] == errors.MSG_INTERNAL
+    assert canary not in resp.text
+    assert "Traceback" not in resp.text

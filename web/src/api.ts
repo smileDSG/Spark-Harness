@@ -77,6 +77,22 @@ export interface ActiveMemory {
   metadata: { source_text?: string };
 }
 
+export type KnowledgeCategory = "overview" | "decision" | "solution" | "pitfall" | "workflow";
+
+export interface KnowledgeItem {
+  id: string;
+  title: string;
+  summary: string;
+  content: string;
+  category: KnowledgeCategory;
+  project: string;
+  source_session_id: string | null;
+  created_at: string;
+  updated_at: string;
+}
+
+export type KnowledgeDraft = Omit<KnowledgeItem, "id" | "created_at" | "updated_at">;
+
 export interface AuthUser {
   id: number;
   username: string;
@@ -177,7 +193,10 @@ export async function resolveBase(): Promise<string> {
       /* 换下一个候选地址 */
     }
   }
-  return CANDIDATES[0];
+  throw new ApiError(
+    "无法连接本地 API 服务。请先启动后端（127.0.0.1:8000）再重试。",
+    503,
+  );
 }
 
 async function unwrap<T>(resp: Response): Promise<T> {
@@ -319,6 +338,50 @@ export async function uploadFile(dir: string, file: File): Promise<{ path: strin
   );
 }
 
+// ---------------------------------------------------------------- 笔记（桌面端只允许访问 NOTES_ROOT）
+
+export async function listNotes(dir: string): Promise<FileEntry[]> {
+  const data = await request<{ dir: string; entries: FileEntry[] }>(
+    "/api/notes?dir=" + encodeURIComponent(dir),
+  );
+  return data.entries ?? [];
+}
+
+export async function readNoteFile(path: string): Promise<FileContent> {
+  return request<FileContent>("/api/notes/read?path=" + encodeURIComponent(path));
+}
+
+export async function downloadNoteFile(path: string): Promise<Blob> {
+  const base = await resolveBase();
+  const headers: Record<string, string> = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const resp = await fetch(base + "/api/notes/download?path=" + encodeURIComponent(path), {
+    headers,
+  });
+  if (!resp.ok) {
+    if (resp.status === 401) unauthorizedHandler?.();
+    throw new ApiError(`HTTP ${resp.status}`, resp.status);
+  }
+  return resp.blob();
+}
+
+export async function uploadNoteFile(
+  dir: string,
+  file: File,
+): Promise<{ path: string; size: number }> {
+  const base = await resolveBase();
+  const headers: Record<string, string> = {};
+  const token = getToken();
+  if (token) headers.Authorization = `Bearer ${token}`;
+  const fd = new FormData();
+  if (dir) fd.append("dir", dir);
+  fd.append("file", file);
+  return unwrap<{ path: string; size: number }>(
+    await fetch(base + "/api/notes/upload", { method: "POST", headers, body: fd }),
+  );
+}
+
 // 当前工作根标签（agent 会在这个目录内改动；手机端展示用）
 export async function getWorkRoot(): Promise<string> {
   const data = await request<{ work_root: string }>("/api/workroot");
@@ -376,6 +439,44 @@ export async function deleteActiveMemory(id: string): Promise<void> {
   await request(`/memories/${encodeURIComponent(id)}`, { method: "DELETE" });
 }
 
+export async function fetchKnowledge(params: {
+  query?: string;
+  category?: string;
+  project?: string;
+} = {}): Promise<{ items: KnowledgeItem[]; projects: string[] }> {
+  const search = new URLSearchParams();
+  if (params.query) search.set("query", params.query);
+  if (params.category) search.set("category", params.category);
+  if (params.project) search.set("project", params.project);
+  const suffix = search.size ? `?${search.toString()}` : "";
+  return request<{ items: KnowledgeItem[]; projects: string[] }>(`/knowledge${suffix}`);
+}
+
+export async function draftKnowledge(sessionId: string): Promise<KnowledgeDraft> {
+  return request<KnowledgeDraft>(`/knowledge/draft?session_id=${encodeURIComponent(sessionId)}`, {
+    method: "POST",
+  });
+}
+
+export async function createKnowledge(draft: KnowledgeDraft): Promise<KnowledgeItem> {
+  return postJson<KnowledgeItem>("/knowledge", draft);
+}
+
+export async function updateKnowledge(
+  id: string,
+  draft: KnowledgeDraft,
+): Promise<KnowledgeItem> {
+  return request<KnowledgeItem>(`/knowledge/${encodeURIComponent(id)}`, {
+    method: "PUT",
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(draft),
+  });
+}
+
+export async function deleteKnowledge(id: string): Promise<void> {
+  await request(`/knowledge/${encodeURIComponent(id)}`, { method: "DELETE" });
+}
+
 export async function fetchSessionMessages(sessionId: string): Promise<StoredMessage[]> {
   const data = await request<{ messages: StoredMessage[] }>(
     `/sessions/${sessionId}/messages`,
@@ -399,6 +500,24 @@ export async function fetchPendingRun(sessionId: string): Promise<PendingRun> {
 // 运行记录必须通过带 Authorization 的请求加载；不能用普通 href 直接打开受保护接口。
 export async function fetchTrace(traceId: string): Promise<Record<string, unknown>> {
   return request<Record<string, unknown>>(`/traces/${encodeURIComponent(traceId)}`);
+}
+
+export interface CancelResult {
+  run_id: string;
+  cancel_requested: boolean;
+  status?: string;
+  message?: string;
+}
+
+/**
+ * 请求停下某次运行。
+ *
+ * 后端是协作式取消：worker 在下一个安全边界才收手，所以返回
+ * `cancel_requested: true` 只代表"请求收到了"，不代表已经停了。
+ * 界面上的表现就是「停下」变成「正在停…」，等 done 帧到达才真的落定。
+ */
+export function cancelRun(runId: string, reason = "user_requested"): Promise<CancelResult> {
+  return postJson<CancelResult>(`/runs/${encodeURIComponent(runId)}/cancel`, { reason });
 }
 
 export async function sendAgent(

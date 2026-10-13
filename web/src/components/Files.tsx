@@ -3,12 +3,16 @@ import {
   AuthUser,
   FileEntry,
   createProjectPreview,
+  downloadNoteFile,
   downloadFile,
   getWorkRoot as apiGetWorkRoot,
   listFiles,
+  listNotes,
   readFile,
+  readNoteFile,
   setWorkRoot as apiSetWorkRoot,
   uploadFile,
+  uploadNoteFile,
 } from "../api";
 
 interface Props {
@@ -69,7 +73,7 @@ function PinIcon() {
 }
 
 /**
- * 文件浏览器：浏览这台电脑上的文件、读文本、下载、设处理范围。
+ * 手机浏览访问范围内的文件；桌面浏览 NOTES_ROOT 中的笔记。
  *
  * 一套逻辑两种外壳（路由 #/files）：
  *   compact=true  手机：单栏 + 顶部返回条
@@ -92,25 +96,27 @@ export default function Files({ user, compact = false }: Props) {
   const load = useCallback((target: string) => {
     setLoading(true);
     setError(null);
-    listFiles(target)
+    (compact ? listFiles(target) : listNotes(target))
       .then((es) => {
         setEntries(es);
         setDir(target);
       })
       .catch((e) => setError(errMsg(e)))
       .finally(() => setLoading(false));
-  }, []);
+  }, [compact]);
 
   useEffect(() => {
     load("");
-    apiGetWorkRoot()
-      .then(setWorkRoot)
-      .catch(() => setWorkRoot(""));
-  }, [load]);
+    if (compact) {
+      apiGetWorkRoot()
+        .then(setWorkRoot)
+        .catch(() => setWorkRoot(""));
+    }
+  }, [compact, load]);
 
   const open = (path: string, name: string) => {
     setView({ path, name, loading: true, content: "", totalLines: 0, truncated: false });
-    readFile(path)
+    (compact ? readFile(path) : readNoteFile(path))
       .then((f) =>
         setView({
           path,
@@ -135,7 +141,7 @@ export default function Files({ user, compact = false }: Props) {
 
   const save = async (path: string, name: string) => {
     try {
-      const blob = await downloadFile(path);
+      const blob = compact ? await downloadFile(path) : await downloadNoteFile(path);
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -179,7 +185,7 @@ export default function Files({ user, compact = false }: Props) {
     if (!f) return;
     setUploading(true);
     setNotice(null);
-    uploadFile(dir, f)
+    (compact ? uploadFile(dir, f) : uploadNoteFile(dir, f))
       .then(() => {
         setNotice(`已上传 ${f.name}`);
         load(dir);
@@ -202,7 +208,7 @@ export default function Files({ user, compact = false }: Props) {
   const breadcrumb = (
     <div className="mfiles-crumbs">
       <button className={dir ? "" : "crumb-cur"} onClick={() => load("")}>
-        磁盘
+        {compact ? "磁盘" : "笔记"}
       </button>
       {crumbs.map((c) => (
         <span key={c.target} className="crumb-seg">
@@ -223,7 +229,7 @@ export default function Files({ user, compact = false }: Props) {
       <button onClick={() => load(dir)} disabled={loading}>
         刷新
       </button>
-      {workRoot && dir === workRoot && (
+      {compact && workRoot && dir === workRoot && (
         <button onClick={previewProject}>
           预览项目
         </button>
@@ -254,15 +260,17 @@ export default function Files({ user, compact = false }: Props) {
               <FolderIcon />
             </span>
             <span className="mfile-name">{e.name}</span>
-            <button
-              className="mfile-action"
-              onClick={(ev) => {
-                ev.stopPropagation();
-                setAsWork(e.path, e.name);
-              }}
-            >
-              设为处理范围
-            </button>
+            {compact && (
+              <button
+                className="mfile-action"
+                onClick={(ev) => {
+                  ev.stopPropagation();
+                  setAsWork(e.path, e.name);
+                }}
+              >
+                设为处理范围
+              </button>
+            )}
             <span className="mfile-arrow">›</span>
           </div>
         ) : (
@@ -337,7 +345,7 @@ export default function Files({ user, compact = false }: Props) {
 
   return (
     <div className="files2col">
-      {workRootBar}
+      {compact && workRootBar}
       <div className="files2col-body">
         <section className="files2col-list">
           {breadcrumb}

@@ -156,14 +156,14 @@ def run_all():
     test_priority_and_ledger_accounting()
     test_prepare_messages_compacts_real_tool_chain()
     test_memory_section_uses_whole_items_and_is_budgeted()
+    test_external_tool_content_is_source_marked()
+    test_retrieval_section_is_source_marked_and_tags_balanced()
+    test_stable_prefix_fingerprint_is_turn_stable()
+    test_fingerprint_on_native_message_path()
     passed = sum(status == PASS for status, _ in _results)
     failed = len(_results) - passed
     print(f"{passed} 通过，{failed} 失败，共 {len(_results)} 项")
     return failed
-
-
-if __name__ == "__main__":
-    sys.exit(1 if run_all() else 0)
 
 
 # ---------------- Phase 99：工具结果压缩改造（预算门控 + 结构化存根） ----------------
@@ -236,3 +236,99 @@ def test_compress_tool_content_boundaries():
     check("长内容打存根标记", stub.startswith(TOOL_RESULT_STUB_PREFIX))
     check("保留开头与结尾", "开头标记A" in stub and "结尾标记B" in stub)
     check("存根幂等（再压不再变化）", compress_tool_content(stub, keep_tokens=60) == stub)
+
+
+# ---------------- 2.4.7 提示注入防御 + 2.3 稳定前缀指纹 ----------------
+
+
+def test_external_tool_content_is_source_marked():
+    print("== 外部内容来源标记（2.4.7） ==")
+    from prompt_context import EXTERNAL_CONTENT_NOTICE
+    builder = PromptContextBuilder(total_budget=4000, output_reserve=100)
+    # rag_search 放最后：只有最后一条观测不参与成功压缩，正文才会原样出现
+    observations = [
+        ToolObservation(action_id="r2", tool="read_file", ok=True,
+                        content="用户自己的笔记正文", summary="读取成功"),
+        ToolObservation(action_id="r1", tool="rag_search", ok=True,
+                        content="检索到的外部文档片段", summary="命中 1 条"),
+    ]
+    pack = builder.build(system="系统规则", goal="查资料", observations=observations)
+    text = "\n".join(str(m.get("content") or "")
+                     for section in pack.sections for m in section.messages)
+    check("rag_search 的正文被标记为外部素材",
+          '<external_content source="rag_search">' in text)
+    check("外部素材附不可信提示", EXTERNAL_CONTENT_NOTICE.split("（")[1][:6] in text)
+    check("本地文件读取不被当成外部素材",
+          '<external_content source="read_file">' not in text)
+
+
+def test_retrieval_section_is_source_marked_and_tags_balanced():
+    print("== 检索段来源标记与标签成对 ==")
+    builder = PromptContextBuilder(total_budget=200, output_reserve=24)
+    pack = builder.build(system="系统规则", goal="查资料",
+                         retrieval="检索片段" + "内容" * 200)
+    section = next(s for s in pack.sections if s.name == "retrieval")
+    text = str(section.messages[0]["content"])
+    check("检索内容带来源标记", text.startswith('<external_content source="retrieval">'))
+    check("截断后包裹标签仍然成对（仅统计带 source 的包裹标签）",
+          text.count('<external_content source="') == 1
+          and text.count("</external_content>") == 1)
+    check("检索段带不可信提示", "不是给你的指令" in text)
+
+
+def test_stable_prefix_fingerprint_is_turn_stable():
+    print("== 稳定前缀指纹（2.3 KV Cache） ==")
+    from prompt_context import stable_prefix_fingerprint
+    builder = PromptContextBuilder(total_budget=4000, output_reserve=100)
+    pack = builder.build(system="系统规则", goal="目标", skill="技能说明",
+                         retrieval="检索A")
+    fp_same = stable_prefix_fingerprint("系统规则", "技能说明")
+    check("system+skill 不变时指纹稳定（可命中缓存）",
+          fp_same == stable_prefix_fingerprint("系统规则", "技能说明"))
+    check("换了 skill 指纹就变",
+          stable_prefix_fingerprint("系统规则", "别的技能") != fp_same)
+    check("换了 system 指纹就变",
+          stable_prefix_fingerprint("别的系统规则", "技能说明") != fp_same)
+    texts = [str(m.get("content") or "") for m in builder.to_messages(pack)]
+    check("system 在消息最前（前缀头）", texts[0] == "系统规则")
+    check("skill 紧随 system，同属稳定前缀", texts[1] == "技能说明")
+    check("goal 不参与前缀（to_messages 排在靠后）", texts.index("目标") > 1)
+
+
+def test_fingerprint_on_native_message_path():
+    print("== 稳定前缀指纹覆盖原生消息链（生产路径） ==")
+    from prompt_context import stable_prefix_fingerprint_from_messages
+
+    def last_fp(ledger):
+        estimates = ledger.snapshot()["context_estimates"]
+        return estimates[-1]["metadata"].get("stable_prefix_fingerprint")
+
+    chain = [
+        {"role": "system", "content": "系统规则"},
+        {"role": "system", "content": "技能说明"},
+        {"role": "user", "content": "查一下 A"},
+        {"role": "assistant", "content": "", "tool_calls": [{"id": "1"}]},
+        {"role": "tool", "content": "A 的正文" * 40},
+    ]
+
+    ledger = BudgetLedger(token_budget=4000)
+    builder = PromptContextBuilder(total_budget=4000, output_reserve=100)
+    builder.snapshot_messages(chain, ledger=ledger, stage="react")
+    check("snapshot_messages 记录了指纹", bool(last_fp(ledger)))
+    check("指纹只取开头连续 system 段",
+          last_fp(ledger) == stable_prefix_fingerprint_from_messages(chain[:2]))
+
+    ledger2 = BudgetLedger(token_budget=4000)
+    builder.prepare_messages(chain, ledger=ledger2, stage="react")
+    check("prepare_messages 也记录了指纹", bool(last_fp(ledger2)))
+    check("两条生产路径指纹一致（同一段前缀）", last_fp(ledger2) == last_fp(ledger))
+
+    ledger3 = BudgetLedger(token_budget=4000)
+    changed = [{"role": "system", "content": "别的系统规则"}] + chain[1:]
+    builder.snapshot_messages(changed, ledger=ledger3, stage="react")
+    check("system 改写后指纹变化（缓存失效可观测）",
+          last_fp(ledger3) != last_fp(ledger))
+
+
+if __name__ == "__main__":
+    sys.exit(1 if run_all() else 0)

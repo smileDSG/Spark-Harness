@@ -196,7 +196,12 @@ def install_direct_fake():
 
 
 def install_react_fake():
-    """react 档假模型：第 1 轮调工具，第 2 轮给答案（带增量）。"""
+    """react 档假模型：第 1 轮调工具，第 2 轮给答案（带增量）。
+
+    工具名必须是 tools.REGISTRY 里真实、且 auto 放行的读工具（这里用 read_file）：
+    ToolRuntime 先按能力表解析再执行，未登记的名字会在 executor 之前就被判
+    denied（tools.run_tool 的替身根本轮不到跑），执行本身仍由替身返回定值、不碰磁盘。
+    """
     calls = {"n": 0}
 
     def fake_chat(messages, tools=None, model_name=None, on_delta=None, **kw):
@@ -204,7 +209,7 @@ def install_react_fake():
         if calls["n"] == 1:
             return {"text": "", "tool_calls": [
                 {"id": "c1", "type": "function",
-                 "function": {"name": "read_note", "arguments": "{\"path\": \"a.md\"}"}}],
+                 "function": {"name": "read_file", "arguments": "{\"path\": \"a.md\"}"}}],
                 "tokens": 6, "seconds": 0.1}
         if on_delta:
             on_delta("文件")
@@ -246,7 +251,7 @@ def test_emit_react_mode():
     contains("B5 react 有 tool_start", types, "tool_start")
     contains("B6 react 有 tool_result", types, "tool_result")
     contains("B7 react 有 delta 事件", types, "delta")
-    check("B8 tool_start 带工具名", events[types.index("tool_start")].get("name"), "read_note")
+    check("B8 tool_start 带工具名", events[types.index("tool_start")].get("name"), "read_file")
     check("B9 答案正确", out["answer"], "文件内容")
     # delta 事件必须在 tool_result 之后（第 2 轮才出正文）
     check("B10 delta 在工具结果之后",

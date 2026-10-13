@@ -19,7 +19,7 @@ export default function MobileExperts({ user }: Props) {
           返回对话
         </button>
         <div className="mfiles-title">
-          可以交给谁<small>（{user.username}）</small>
+          专家<small>（{user.username}）</small>
         </div>
       </header>
       <div className="mskills-body">

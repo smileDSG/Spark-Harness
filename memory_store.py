@@ -98,7 +98,6 @@ def _validate_item(item: MemoryItem) -> None:
     if item.scope != "user" and not item.scope_id.strip():
         raise MemoryError("project/session Memory 必须提供 scope_id")
 
-
 def _save_in_conn(conn, item: MemoryItem, now: str) -> None:
     existing = conn.execute(
         "SELECT owner_id, scope, scope_id, key FROM memory_items WHERE id=?",
@@ -321,14 +320,34 @@ def search(owner_id: str, query: str, *, scope: str | None = None,
         raise MemoryError(f"检索 Memory 失败：{err}") from err
     finally:
         conn.close()
-    scored = []
+    # 相关度用共享 BM25（rag.scoring）：语料 = 该 owner 当前 active 未过期的记忆条目。
+    # 只替换 score 这一维；owner/scope 隔离、status/expires 过滤、importance/confidence/
+    # updated_at/scope/key 次级 tiebreak 全部保持原样，审核门(pending 不入 search)不受影响。
+    # 函数内 import 避免把整个 RAG service 拉进 memory_store 的模块加载路径。
+    from rag import scoring
+
+    docs = []
     for row in rows:
         item = _from_row(row)
         haystack = " ".join([item.key, item.content, *item.tags]).lower()
-        score = sum(1 for word in words if word in haystack)
-        if not words or score:
-            scored.append((score, item.importance, item.confidence, item.updated_at,
-                           item.scope, item.scope_id, item.key, item))
+        docs.append((item, set(_tokens(haystack))))
+    q_terms = set(words)
+    n = len(docs) or 1
+    avgdl = (sum(len(toks) for _, toks in docs) / len(docs)) if docs else 1.0
+    df_map = {t: sum(1 for _, toks in docs if t in toks) for t in q_terms}
+    idf, _idf_total = scoring.idf_table(q_terms, df_map, n)
+
+    scored = []
+    for item, toks in docs:
+        matched = q_terms & toks
+        if words:
+            if not matched:
+                continue
+            score = scoring.bm25_score(matched, {}, idf, dl=len(toks), avgdl=avgdl)
+        else:
+            score = 0
+        scored.append((score, item.importance, item.confidence, item.updated_at,
+                       item.scope, item.scope_id, item.key, item))
     scored.sort(key=lambda value: value[:7], reverse=True)
     return [value[7] for value in scored[:limit]]
 

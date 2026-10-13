@@ -22,6 +22,7 @@ class SummaryGenerator:
         history: Sequence[Mapping[str, Any]] | None,
         *,
         previous: RollingSummary | Mapping[str, Any] | None = None,
+        focus: str = "",
     ) -> RollingSummary | Mapping[str, Any] | None:
         raise NotImplementedError
 
@@ -30,7 +31,7 @@ class DeterministicSummaryGenerator(SummaryGenerator):
     def __init__(self, builder: RollingSummaryBuilder | None = None):
         self.builder = builder or RollingSummaryBuilder()
 
-    def generate(self, history, *, previous=None):
+    def generate(self, history, *, previous=None, focus=""):
         return self.builder.build(history, previous=previous)
 
 
@@ -46,14 +47,14 @@ class CallableSummaryGenerator(SummaryGenerator):
         self.generate_fn = generate_fn
         self.fallback = fallback or DeterministicSummaryGenerator()
 
-    def generate(self, history, *, previous=None):
+    def generate(self, history, *, previous=None, focus=""):
         try:
             candidate = self.generate_fn(history, previous=previous)
             if candidate is not None:
                 return candidate
         except Exception:
             pass
-        return self.fallback.generate(history, previous=previous)
+        return self.fallback.generate(history, previous=previous, focus=focus)
 
 
 SUMMARY_MODEL_PROMPT = """你是会话摘要器。把下面的旧对话合并成一段摘要，供助手在后续轮次回忆早期的约定、事实和未完成事项。
@@ -63,7 +64,7 @@ SUMMARY_MODEL_PROMPT = """你是会话摘要器。把下面的旧对话合并成
 2. 逐条短句；数字、文件名、路径、日期等关键细节保留原文写法，不要改写。
 3. 摘要不超过 {max_chars} 字。
 4. 直接输出摘要正文，不要标题、不要解释。
-{previous_block}
+{focus_block}{previous_block}
 旧对话：
 {transcript}"""
 
@@ -99,7 +100,7 @@ class ModelSummaryGenerator(SummaryGenerator):
             lines.append(f"{who}：{str(message.get('content') or '').strip()}")
         return "\n".join(lines)
 
-    def generate(self, history, *, previous=None):
+    def generate(self, history, *, previous=None, focus=""):
         base = self.builder.build(history, previous=previous)
         if base is None:
             return None
@@ -120,10 +121,17 @@ class ModelSummaryGenerator(SummaryGenerator):
             f"已有摘要（请在其基础上合并新信息，保留仍然有效的旧条目）：\n{previous_text}\n\n"
             if previous_text else ""
         )
+        focus_text = str(focus or "").strip()
+        focus_block = (
+            "当前任务目标（与目标直接相关的信息优先保留；与目标无关的内容可以压得更狠，"
+            f"但数字、文件名、路径、日期等关键细节一律不得丢失）：\n{focus_text}\n\n"
+            if focus_text else ""
+        )
         max_chars = max(1, self.builder.max_summary_tokens * 2)  # 中文粗略字符上界
         prompt = self.prompt_template.format(
             max_chars=max_chars,
             previous_block=previous_block,
+            focus_block=focus_block,
             transcript=self._transcript(pending),
         )
         try:

@@ -14,6 +14,9 @@ _PREFERENCE = re.compile(
     r"^(?:请)?(?:以后|今后|往后|每次|始终|默认)(?:都)?(?:请)?(.+)$"
 )
 _REMEMBER = re.compile(r"^(?:请)?记住(?:[:：，,]\s*)?(.+)$")
+_SAVE_MEMORY = re.compile(
+    r"^(?:请)?保存(?:一条|一项)?(?:待审核(?:的)?)?(?:长期)?记忆\s*[:：，,]\s*(.+)$"
+)
 _SENSITIVE = re.compile(
     r"(?i)(?:密码|口令|验证码|密钥|私钥|身份证|银行卡|住址|家庭地址|手机号|"
     r"token|api[_ -]?key|secret|password|bearer\s+\S+|\b\d{11}\b|"
@@ -66,6 +69,23 @@ def file_memory_is_current(item: MemoryItem) -> bool:
     })
 
 
+def is_explicit_save_request(text: str) -> bool:
+    """Return whether the user directly asked to queue a long-term memory."""
+    normalized = str(text or "").strip()
+    return bool(normalized and "\n" not in normalized and _SAVE_MEMORY.fullmatch(normalized))
+
+
+def _explicit_save_content(text: str) -> str | None:
+    normalized = str(text or "").strip()
+    if not normalized or len(normalized) > 500 or "\n" in normalized:
+        return None
+    match = _SAVE_MEMORY.fullmatch(normalized)
+    if not match:
+        return None
+    content = match.group(1).strip(" ：:，,。.!！")
+    return content if 3 <= len(content) <= 300 else None
+
+
 def extract(*, owner_id: str, session_id: str, run_id: str,
             user_text: str, stopped_by: str, task_state=None,
             tool_trace=None) -> list[MemoryItem]:
@@ -74,10 +94,29 @@ def extract(*, owner_id: str, session_id: str, run_id: str,
     Only verified write effects are accepted from tools. Model prose is never
     treated as a fact source.
     """
-    if not owner_id or stopped_by != "done" or not run_id:
+    if not owner_id or not run_id:
         return []
     candidates = []
     text = str(user_text or "").strip()
+    explicit_content = _explicit_save_content(text)
+    if explicit_content and not _SENSITIVE.search(explicit_content):
+        digest = hashlib.sha256(text.encode("utf-8")).hexdigest()[:16]
+        candidates.append(MemoryItem(
+            owner_id=owner_id, scope="user", kind="semantic",
+            key="user_fact:" + digest, content=explicit_content,
+            source_type="agent_derived",
+            source_ref=f"run:{run_id}:user:{digest}",
+            confidence=1.0, importance=0.8,
+            tags=["explicit_fact", "explicit_save_request"],
+            metadata={"source_text": text, "run_id": run_id,
+                      "session_id": session_id},
+        ))
+
+    # Directly requested user facts do not depend on the model finishing its
+    # response. Other inferred preferences and verified file effects do.
+    if stopped_by != "done":
+        return candidates
+
     if (text and len(text) <= 180 and "\n" not in text
             and not any(pattern.search(text) for pattern in
                         (_SENSITIVE, _TEMPORARY, _NEGATED))):

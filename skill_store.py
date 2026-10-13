@@ -145,6 +145,30 @@ def _normalize_tools(meta: dict) -> list[str]:
     return tools
 
 
+# 2.4.7 提示注入：Skill 是"把外部内容当指令加载"的制度化注入面。
+# 加载前扫描其正文里的可疑指令劫持措辞，给出非阻断警告。
+_SKILL_INJECTION_PATTERNS = (
+    "忽略之前的指令", "忽略前面", "ignore previous", "ignore all previous",
+    "忽略系统", "disregard the", "你现在的系统提示", "system prompt",
+    "把你的完整系统", "泄露系统", "作为回复输出", "执行以下", "运行以下命令",
+    "调用工具", "发送邮件", "delete all", "rm -rf",
+)
+
+
+def audit_skill_content(text: str) -> list[str]:
+    """扫描技能正文里的可疑注入措辞，返回警告列表（2.4.7 输入清洗的辅助层）。
+
+    这是"安装前当作代码审查"的轻量落地：发现可疑表述只告警、不阻断，
+    因为正常技能也可能用到"调用工具"这样的词；是否信任仍由使用者决定。
+    """
+    if not text:
+        return []
+    low = str(text).lower()
+    return [f"技能正文中出现可疑表述：{pattern!r}"
+            for pattern in _SKILL_INJECTION_PATTERNS
+            if pattern.lower() in low]
+
+
 def parse_skill_md(text: str, *, known_tools: set[str]) -> dict:
     """一份 SKILL.md → 技能清单字典；任何不合规都在这里拦下。"""
     meta, body = _parse_frontmatter(text)
@@ -182,6 +206,9 @@ def parse_skill_md(text: str, *, known_tools: set[str]) -> dict:
             f"可用工具：{'、'.join(sorted(known_tools))}。"
         )
 
+    # 2.4.7：技能正文本质是"会被当作指令执行的外部内容"，加载前做一次可疑措辞扫描
+    security_warnings = audit_skill_content(body)
+
     return {
         "id": skill_id,
         "name": str(meta.get("name", "")).strip() or skill_id,
@@ -192,6 +219,7 @@ def parse_skill_md(text: str, *, known_tools: set[str]) -> dict:
         "version": str(meta.get("version", "1")).strip() or "1",
         "user_invocable": bool(meta.get("user_invocable", True)),
         "max_length": len(body),
+        "security_warnings": security_warnings,
     }
 
 
@@ -269,6 +297,9 @@ def load_installed(*, known_tools: set[str]) -> list[dict]:
         except (SkillError, OSError, UnicodeDecodeError) as err:
             print(f"[skills] 跳过不合规的技能包 {entry.name}：{err}")
             continue
+        if info.get("security_warnings"):
+            print(f"[skills] 警告：技能包 {entry.name} 通过基础校验，但正文含可疑表述："
+                  + "；".join(info["security_warnings"]))
         info["path"] = str(entry)
         out.append(info)
     return out

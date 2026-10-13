@@ -10,6 +10,7 @@ import {
   uninstallSkill,
 } from "../api";
 import { skillHint } from "../labels";
+import CapabilityTabs from "./CapabilityTabs";
 
 interface Props {
   /** 技能装/卸之后回调，让外层的「帮我做」选择条跟着刷新 */
@@ -20,25 +21,25 @@ function errMsg(e: unknown): string {
   return e instanceof Error ? e.message : String(e);
 }
 
-/** 每个插件给一个首字图标，认卡片时不用读字。 */
-function glyphFor(id: string): string {
-  const map: Record<string, string> = {
-    "weekly-report": "周",
-    "meeting-notes": "纪",
-    "inbox-triage": "整",
-    "quick-summarize": "读",
-    "decision-log": "录",
-    "brand-style": "样",
-    "self-review": "挑",
-    "clarify-first": "问",
-    "polish-writing": "润",
-    "research-digest": "研",
-    "bug-hunt": "障",
-    "code-review": "审",
-    "project-scan": "摸",
-    "api-debug": "调",
-  };
-  return map[id] ?? "＋";
+const CATEGORIES = [
+  { id: "all", label: "全部" },
+  { id: "notes", label: "笔记整理" },
+  { id: "writing", label: "写作表达" },
+  { id: "research", label: "资料研究" },
+  { id: "development", label: "开发" },
+] as const;
+
+type CategoryId = (typeof CATEGORIES)[number]["id"];
+
+function categoryFor(id: string): Exclude<CategoryId, "all"> {
+  if (["weekly-report", "meeting-notes", "inbox-triage", "decision-log"].includes(id)) return "notes";
+  if (["brand-style", "self-review", "clarify-first", "polish-writing"].includes(id)) return "writing";
+  if (["quick-summarize", "research-digest"].includes(id)) return "research";
+  return "development";
+}
+
+function categoryLabelFor(id: string): string {
+  return CATEGORIES.find((item) => item.id === categoryFor(id))?.label ?? "开发";
 }
 
 /**
@@ -57,10 +58,10 @@ export default function SkillMarket({ onChanged }: Props) {
   const [plugins, setPlugins] = useState<PluginInfo[]>([]);
   const [skills, setSkills] = useState<SkillInfo[]>([]);
   const [kw, setKw] = useState("");
+  const [category, setCategory] = useState<CategoryId>("all");
   const [busy, setBusy] = useState(false);
   const [notice, setNotice] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const [showPath, setShowPath] = useState(false);
   const [path, setPath] = useState("");
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -79,14 +80,14 @@ export default function SkillMarket({ onChanged }: Props) {
     void refresh();
   }, [refresh]);
 
-  // 关键字过滤：搜插件名、能干什么、什么时候用
+  // 搜索和分类都只影响目录展示，不影响已安装技能。
   const filtered = useMemo(() => {
     const q = kw.trim().toLowerCase();
-    if (!q) return plugins;
     return plugins.filter((p) =>
-      [p.name, p.description, p.when_to_use].join(" ").toLowerCase().includes(q),
+      (category === "all" || categoryFor(p.id) === category) &&
+      (!q || [p.name, p.description, p.when_to_use].join(" ").toLowerCase().includes(q)),
     );
-  }, [plugins, kw]);
+  }, [plugins, kw, category]);
 
   const add = async (p: PluginInfo) => {
     setBusy(true);
@@ -160,38 +161,56 @@ export default function SkillMarket({ onChanged }: Props) {
   const builtin = skills.filter((s) => s.source !== "installed");
 
   return (
-    <section className="market" aria-label="插件">
+    <section className="market skill-directory" aria-label="技能">
+      <CapabilityTabs active="skills" />
       <header className="market-head">
-        <h2>插件</h2>
+        <div>
+          <h2>技能库</h2>
+          <p className="market-subtitle">为常见任务添加专用做事方式</p>
+        </div>
         <button type="button" onClick={() => void refresh()} disabled={busy}>
           刷新
         </button>
       </header>
 
-      <p className="market-lead">
-        插件是一些已经写好用法的小帮手。添加之后，在对话页的「帮我做」里选它，它就会按自己的方式帮你做事。
-      </p>
-
       {error && <div className="error-banner">{error}</div>}
       {notice && <div className="market-notice">{notice}</div>}
 
-      <div className="market-search">
-        <input
-          value={kw}
-          onChange={(e) => setKw(e.target.value)}
-          placeholder="找找看，比如「周报」「整理」"
-          aria-label="搜索插件"
-        />
+      <div className="market-tools">
+        {plugins.length > 4 && (
+          <div className="market-search">
+            <input
+              value={kw}
+              onChange={(e) => setKw(e.target.value)}
+              placeholder="搜索技能"
+              aria-label="搜索技能"
+            />
+          </div>
+        )}
+        <div className="market-filters" role="group" aria-label="技能分类">
+          {CATEGORIES.map((item) => (
+            <button
+              key={item.id}
+              type="button"
+              aria-pressed={category === item.id}
+              className={category === item.id ? "active" : ""}
+              onClick={() => setCategory(item.id)}
+            >
+              {item.label}
+            </button>
+          ))}
+        </div>
       </div>
+
+      <div className="market-result-count" aria-live="polite">找到 {filtered.length} 个技能</div>
 
       <div className="market-grid">
         {filtered.map((p) => (
           <article className="pcard" key={p.id}>
             <div className="pcard-top">
-              <span className="pcard-glyph">{glyphFor(p.id)}</span>
               <div className="pcard-title">
                 <h3>{p.name}</h3>
-                <span className="pcard-ver">v{p.version}</span>
+                <span className="pcard-category">{categoryLabelFor(p.id)}</span>
               </div>
             </div>
             <p className="pcard-desc">{p.description}</p>
@@ -220,45 +239,46 @@ export default function SkillMarket({ onChanged }: Props) {
         ))}
         {filtered.length === 0 && (
           <p className="market-empty">
-            {kw ? `没找到和「${kw}」有关的插件。` : "暂时没有可添加的插件。"}
+            {kw ? `没找到和「${kw}」有关的技能。` : "这个分类里暂时没有技能。"}
           </p>
         )}
       </div>
 
-      {/* 已有的：只读清单 */}
       <div className="market-own">
-        <div className="market-group-title">已经有的（{builtin.length + owned.length}）</div>
-        <div className="own-list">
-          {builtin.map((s) => (
-            <div className="own-row" key={s.id}>
-              <span className="own-name">{s.name}</span>
-              <span className="own-desc">{skillHint(s) || s.description}</span>
-              <span className="own-tag">自带</span>
-            </div>
-          ))}
-          {owned.map((s) => (
-            <div className="own-row" key={s.id}>
-              <span className="own-name">{s.name}</span>
-              <span className="own-desc">{s.description}</span>
-              <button
-                className="own-remove"
-                type="button"
-                disabled={busy}
-                onClick={() => void remove(s)}
-              >
-                卸载
-              </button>
-            </div>
-          ))}
-        </div>
+        <details className="market-disclosure">
+          <summary className="market-disclosure-summary">
+            <span>已添加的技能</span>
+            <span className="market-disclosure-count">{builtin.length + owned.length}</span>
+          </summary>
+          <div className="own-list">
+            {builtin.map((s) => (
+              <div className="own-row" key={s.id}>
+                <span className="own-name">{s.name}</span>
+                <span className="own-desc">{skillHint(s) || s.description}</span>
+                <span className="own-tag">自带</span>
+              </div>
+            ))}
+            {owned.map((s) => (
+              <div className="own-row" key={s.id}>
+                <span className="own-name">{s.name}</span>
+                <span className="own-desc">{s.description}</span>
+                <button
+                  className="own-remove"
+                  type="button"
+                  disabled={busy}
+                  onClick={() => void remove(s)}
+                >
+                  卸载
+                </button>
+              </div>
+            ))}
+          </div>
+        </details>
       </div>
 
-      {/* 自己装包：折叠在底部，不抢主位 */}
       <div className="market-own">
-        <button className="market-toggle" onClick={() => setShowPath((v) => !v)}>
-          {showPath ? "▾" : "▸"} 装自己的包
-        </button>
-        {showPath && (
+        <details className="market-disclosure">
+          <summary className="market-disclosure-summary">安装自己的技能包</summary>
           <div className="market-path">
             <p className="market-path-hint">
               技能包是一个文件夹（里面放一份 SKILL.md）或者它的 zip。想分享给别人时用这条。
@@ -293,7 +313,7 @@ export default function SkillMarket({ onChanged }: Props) {
               </button>
             </div>
           </div>
-        )}
+        </details>
       </div>
     </section>
   );
