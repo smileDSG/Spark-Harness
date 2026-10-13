@@ -42,10 +42,12 @@ _WS = re.compile(r"\s+")
 ABS_HIT_WEIGHT = 0.25
 ABS_HIT_EXPONENT = 0.5
 
-# BM25 参数：k1 控制词频饱和，b 控制长度归一强度（取经验默认档）。
-# 对照：locomo_ranker.py 的 BM25 用 k1=2.2，那是给整句英文对话轮排的，语料形态不同。
-BM25_K1 = 1.5
-BM25_B = 0.75
+# BM25 参数：k1 控制词频饱和，b 控制长度归一强度。公式与常量集中在 rag.scoring，
+# 由 RAG 检索器与 memory 检索共用（这里 re-export 保持既有引用/测试不破）。
+from . import scoring
+
+BM25_K1 = scoring.BM25_K1
+BM25_B = scoring.BM25_B
 
 # 结构信号加成（bm25 模式）
 HEADING_BONUS = 0.15
@@ -90,7 +92,7 @@ def search(
 
 
 def _idf_context(store, q) -> tuple[dict[str, float], float]:
-    """算出 query 每个 term 的 IDF，以及"整个 query 的信息量"总额。
+    """算出 query 每个 term 的 IDF，以及"整个 query 的信息量"总额（共享给 memory）。
 
     未出现在库里的 term 按 df=0 取最大 IDF —— 这正是拒答门要的信号：
     查询的关键术语库里压根没有，覆盖率自然上不去。
@@ -99,14 +101,7 @@ def _idf_context(store, q) -> tuple[dict[str, float], float]:
     """
     n = store.chunk_count() or 1
     df = store.term_doc_freq(q.terms)
-    idf: dict[str, float] = {}
-    total = 0.0
-    for t in q.terms:
-        d = df.get(t, 0)
-        v = math.log(1 + (n - d + 0.5) / (d + 0.5))
-        idf[t] = v
-        total += v
-    return idf, (total or 1.0)
+    return scoring.idf_table(q.terms, df, n)
 
 
 def search(
@@ -144,7 +139,7 @@ def search(
 
 def _confidence(terms: set[str], idf: dict[str, float], idf_total: float) -> float:
     """这块吃掉了 query 多少比例的 IDF 质量（0~1，与语料规模无关）。"""
-    return sum(idf.get(t, 0.0) for t in terms) / idf_total
+    return scoring.confidence(terms, idf, idf_total)
 
 
 def _score_legacy(store, q, matched: dict[int, list[str]], *, qnorm: str,
@@ -200,12 +195,7 @@ def _score_bm25(store, q, matched: dict[int, list[str]], *, qnorm: str,
 
         cf = freqs.get(cid, {})
         dl = max(1, lengths.get(cid, 1))
-        score = 0.0
-        for t in terms:
-            f = cf.get(t, 1)
-            score += idf[t] * (f * (BM25_K1 + 1)) / (
-                f + BM25_K1 * (1 - BM25_B + BM25_B * dl / avgdl)
-            )
+        score = scoring.bm25_score(terms, cf, idf, dl=dl, avgdl=avgdl)
 
         if _heading_hit(q, chunk.heading):
             score += HEADING_BONUS
