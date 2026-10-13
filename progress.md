@@ -1010,3 +1010,36 @@
 - **守卫重定义（有据，非挪口径）**：`test_rag_rerank::test_factor_is_stable_across_weight_range` → `test_factor_gains_positive_across_valid_range`（锁定实测曲线带 MRR∈[0.70,0.73] 且区间每点优于 w=0；docstring 记录"稳定性是污染语料上的假象"的更名依据）；`test_rag_holdout::test_reranker_gain_is_smaller_on_holdout` 断言 `hold_delta>=0` → `|hold_delta|<=0.01`（18 条约 1 名的噪声带），并留 2026-10-13 一次性确认数字。重定义后两文件 15 项全绿。
 - **RAG_GATE 复核**：干净语料重标定建议 0.0632（误拒预算≤5%）≈ 现行 0.062，**门不动**；该常量第二次经受住语料构成变化。负例守卫 ✅；dev 检索回归 Recall@5=0.94/MRR=0.8362 复确认。
 - 设计文档新增 §9.8（含流程教训：元文档进 notes/ 前就该考虑收录取舍）。
+
+## 2026-10-13 Phase 114：P2 句子主切+overlap15% 落地；chunker 版本入哈希修静默缺陷
+
+- 三步走各自过门：去重键 (doc,end_line)（指标一字不差）→ 句子主切（MRR 0.8362→0.8379）→ overlap15%（文档级 -0.004 但语境级 grid 精度升/字符降，按 §9.7 口径保留；20% 档掉 Recall 所以取 15%）。
+- **一次性留出确认**：holdout 0.5556→0.6111、MRR 0.4352→0.4370。
+- **真缺陷修复**：sync 按文件哈希跳过 → chunker 改了生产库不重建（updated=0 当场暴露）。`INDEX_BUILD_VERSION="p2"` 揉进 content_hash；全量重收 28 篇 330 块，行号可达性 0 不可达。
+- rerank 守卫实测带随切片重录 [0.69,0.73]（曲线下移 ~0.004，冻结决定不变）；RAG_GATE 建议 0.0605≈0.062 不动；73 项全绿 + 负例/判卷自检 ✅。
+- 真模型端到端：短词 query 过门、[C1]×3、grounded_rate=1.0；样本 overlap=0.243 二次背书 0.20 阈值。
+- ast/CSV 分派维持不做（28 篇全 .md，零流量）。设计文档 §9.9。
+
+## 2026-10-13 Phase 115：P3 接线——长句双路检索+RRF 并集，门语义坑当场修正
+
+- 离线 A/B（6 条对话腔，本地模型改写）：Recall@5 0.5→0.667、MRR 0.389→0.471，先坐实收益再接线（§9.5 规矩）。
+- 实现：`build_context(..., rewrite, rewrite_min_chars=18)` 双路 `_rrf_merge`；改写器在 tools 层注入，rag 引擎零模型依赖不破；`config.RAG_QUERY_REWRITE` 默认开，异常退回单路。
+- **坑**：首版门看"融合列表 top1 置信度"→RRF 第一名来自低覆盖原句路，可信改写路被挤后反被拒（接线测试当场抓住）。改为每路各自 top1 取较大值入闸（与标定口径一致），排序不变。
+- 验收：短 query 零额外调用（T10 实测模型给 9 字 query，改写器静默）；长句 tool 级 1.4s 过门；79 项回归全绿、判卷/负例自检 ✅。设计文档 §9.10。
+- 观察（不新增待办）：素材送达时的引用服从率仍 ~3/8——4B 指令跟随上限，P0.5 指标已能量化它。
+
+## 2026-10-13 Phase 116：P5 内容折叠落地，效力 schema 挂零流量触发条件
+
+- 测量：计划↔备份整篇复制（4/4 块 containment≈1.0），18/50 dev 题双份进上下文；系列间最高 ~0.5x → 阈值定 0.8 有实测依据。
+- 实现：context.py 组装时跨文档 containment≥0.8 跳低分份；query 点名文件名词面豁免（文档定位意图）；同文档 P2 overlap 相邻块够不到阈值不受影响。不动 status/schema。
+- 收益：同进对 18→9（余为真实差异段）、平均上下文 2098→1684 字符、入选文件均值 4.26；dev Recall@5 0.94 不动。风险面：dev 唯一备份-only 题已点名豁免，holdout 结构检查无备份-only 题。
+- 效力四列（source_kind/authority/effective_until/superseded_by）按 §9.5 教训挂触发条件：冲突判定零流量，备份对已由折叠解决。
+- 验收：test_near_dup_fold 新增；全套 80 绿；负例守卫 ✅。设计文档 §9.11。
+
+## 2026-10-13 Phase 117：全卷实跑综合验收（6/10）+ 考卷基建两修 + 残留隔离
+
+- **全卷 10 题真模型跑通**：T10 史首带 [C#] 通过（生成层链路全通的最直接证据）。成绩单其余：RAG Recall@5 0.94/MRR 0.834 与离线一致。
+- **失败归因**：T2/T5 同源——notes/ 里 54 个 `_自测扫描/编辑_*` 测试残留污染考卷（T5 答案列了 63 项"笔记"大半是残留；T2 读了残留答"A123 已完成"）。**隔离**到 `data/quarantine-selftest-20261013/`（可回移，未删除），重跑 T2/T5 双双 ✓。T8 是 `_needs_clarification` 过度谨慎（题面明确仍反问，0 调用）——行为问题，涉 agent WIP，挂观察。T9 模型角色扮演"调用了脚本"实际 0 工具——真幻觉，判卷抓对了。
+- **考卷基建两修（eval_runner.py）**：①分档准确率分子分母口径不一致（出现过 10/6）→ 分子改只统计有期望档位的 run；②`--only T4 T7` 多题用法文档写了但解析只认第一个 id → 修为收集至下一个 flag 为止。判卷自检 ✅。
+- **防复发（test_editing.py）**：残留的根源是收尾只挂在 run_all 末尾、而 check() 在 pytest 下首个失败即 raise 跳过它。清理抽成 `_cleanup_residue()` 并注册 atexit 兜底；实测正常跑/pytest/中途抛异常三条路径 notes/ 残留均为 0。
+- **防复发（test_editing.py）**：残留根源是收尾只挂在 run_all 末尾、pytest 首个失败即 raise 跳过。删文件逻辑收敛成 `_cleanup_residue()` 并注册 atexit 兜底；实测正常跑/pytest/中途抛异常三条路径 notes/ 残留均为 0。
