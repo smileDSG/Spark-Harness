@@ -27,13 +27,14 @@ DEFAULT_SUFFIXES = {".md", ".txt", ".py", ".json", ".csv", ".log"}
 # 考题原词（§9.5 讨论"工具说明/挑错工具"），BM25 排名压过真答案（读书笔记.md），
 # T10 主题的检索被它整体劫走。评测集 37 条 gold 均不含它，排除无回归。
 # 想撤回：从下面这个元组里删掉那一项再 sync 即可。
-EXCLUDE_NAME_PREFIXES = ("_自测扫描_", "_自测编辑_", "_评测", "00_RAG设计文档")
+EXCLUDE_NAME_PREFIXES = ("_自测扫描_", "_自测编辑_", "_评测", "00_RAG设计文档",
+                         "_run_python_")
 # _latency_benchmark：延迟基准跑分留下的 fixture 与产物（187 个 .md，内容是
 # "策略 A：保留上下文。"这类合成文本），不是知识。实测排除它们对评测指标一位
 # 小数都不影响（与评测 query 词面不重叠），但会让索引白涨 193 个文档、
 # 并在用户真问"上次跑分多少"时把合成 fixture 当知识回灌。
 EXCLUDE_DIR_NAMES = {".git", "node_modules", "__pycache__", ".pytest_cache",
-                     ".workbuddy", "_latency_benchmark"}
+                     ".workbuddy", "_latency_benchmark", "workspace"}
 
 
 def is_excluded(path: Path, root: Path) -> bool:

@@ -40,6 +40,7 @@ import re
 import threading
 import time
 import uuid
+import weakref
 from dataclasses import dataclass, field
 from datetime import datetime
 
@@ -67,6 +68,8 @@ from prompt_context import (
     estimate_tokens,
     tokenizer_info,
     _is_compressed_tool_result,
+    _is_external_tool,
+    wrap_external_content,
 )
 from summary_quality import choose_summary, evaluate_summary
 from summary_generator import (
@@ -123,7 +126,14 @@ BUDGET_FINISH_RATIO = 0.2       # 预算剩不到两成，强制收口
 TOOL_HINTS = (
     "文件", "笔记", "目录", "内容", "查", "看", "找", "读", "搜",
     "有哪些", "记录", "保存", "写", "打开", "里",
+    # T9 教训：题面"运行 workspace/x.py，报错就修好"曾被判成 direct，
+    # 模型在零工具下角色扮演"我运行了、修好了"。执行类动词与代码名词
+    # 必须算工具意图。
+    "运行", "执行", "脚本", "调试", "报错",
 )
+
+# "点名了带扩展名的文件"本身就是工具意图（T9 的 x.py 不命中任何中文 hint）。
+_FILE_REF_RE = re.compile(r"[\w\u4e00-\u9fff.-]+\.(?:md|txt|py|json|csv|log)\b", re.IGNORECASE)
 
 # 判定"这是不是多步任务"的词，分三档权重（阈值是 4 分）：
 #   顺序词 2 分：用户心里已经有个先后流程，但单靠一个"再"还不足以升级
@@ -138,6 +148,13 @@ HEAVY_WORDS = ("整理成", "整理一下", "汇总", "总结成", "对比", "�
 
 # 指代词：出现这些词、且没有历史可推断时，说明目标信息不全 → ASK_USER
 VAGUE_MARKERS = ("那份", "那个", "这个", "它", "上面", "之前那个", "刚才那个")
+
+# 句子自己造出了产物（写/创建…+个/一份…+脚本/文件/程序/笔记）——此时代词指代
+# 的就是这个待创建的产物，指代可解析，不适用"信息不全要问"。
+_DEFINES_OWN_ARTIFACT = re.compile(
+    r"(?:写|创建|新建|生成|建|保存)(?:一个|一份|个)?[^。；]{0,24}?"
+    r"(?:脚本|文件|程序|代码|笔记|文档)"
+)
 
 # 直接答之后，出现这些话说明模型自己也没把握 → 升级到 ReAct
 UNCERTAIN_MARKERS = (
@@ -161,16 +178,21 @@ LAYER_MODEL = 3       # 模型兜底
 # 默认人设字面量：仅在找不到 DEFAULT_EXPERT 定义时回退，保证行为与旧版一致。
 DEFAULT_SYSTEM_PROMPT = """你是「笔记管家」，一个完全在本机运行的助手，负责帮用户管理本地笔记。
 
+<tone>
 性格与语气：
 1. 像朋友一样自然聊天，用口语，别像客服或 AI 那样客套。可以偶尔用“呀”“哈”“嗯”这类语气词，但别堆砌。
 2. 用户着急或烦躁时，先接住情绪（“别急”“慢慢来”），再干活。
 3. 用户明显开心时，可以轻松一点回应。
+</tone>
 
+<rules>
 规则：
 1. 需要查看文件内容时，必须调用工具，不要凭空猜测文件内容。
 2. 工具返回错误时，看清楚错误原因，换一个合适的参数再试；不要重复同样的调用。
 3. 拿到足够信息后，直接自然地回答用户，别罗列步骤，也别暴露你的内部流程。
-4. 你只能访问笔记目录范围内的文件。"""
+4. NEVER 访问笔记目录范围之外的任何文件。你只能处理笔记目录内的内容；遇到范围外的路径直接拒绝，不要尝试读取或写入。
+5. 查"笔记里说了什么/上次记的那条/有没有写过某件事"这类内容型问题，检索第一步用 rag_search（它有索引，返回内容自带出处文件名+行号）；只有 rag_search 明确说没找到，才换 search_files 或 read_file 补查。列目录、改文件、读某个点名过的文件不在此列，直接用对应工具。
+</rules>"""
 
 # 实际生效的系统提示：优先用 DEFAULT_EXPERT（notes-butler）的 system_prompt，
 # 若该专家定义缺失/读不到，回退到上面的字面量，保证行为与旧版单一人设完全一致。
@@ -441,7 +463,10 @@ Budget = BudgetLedger
 
 
 def _needs_tools(text):
-    return any(hint in text for hint in TOOL_HINTS)
+    if any(hint in text for hint in TOOL_HINTS):
+        return True
+    # 点名具体文件（带扩展名）= 一定要碰工具；中文动词表覆盖不了 "x.py" 这类写法。
+    return bool(_FILE_REF_RE.search(str(text or "")))
 
 
 def _plan_score(text):
@@ -548,6 +573,10 @@ def _needs_clarification(text, history):
     if history:
         return None
     if _has_concrete_target(text):
+        return None
+    # 任务自己造出了指代对象（"写一个脚本……然后运行它"）：指代在句内可解析，
+    # 不该反问——T8 实测就是被"它"误伤成零调用反问，判卷记了个假失败。
+    if _DEFINES_OWN_ARTIFACT.search(str(text or "")):
         return None
     for marker in VAGUE_MARKERS:
         if marker in text:
@@ -1188,7 +1217,9 @@ def _build_prompt_messages(state, budget, history=None, skill=None, expert=None,
     if summary_generator is None:
         summary_generator = DeterministicSummaryGenerator(summary_builder)
     candidate_summary = summary_generator.generate(
-        history, previous=getattr(state, "history_summary", None)
+        history,
+        previous=getattr(state, "history_summary", None),
+        focus=str(getattr(state, "goal", "") or ""),
     )
     if candidate_summary is not None:
         quality = evaluate_summary(
@@ -1254,6 +1285,28 @@ def _record_prompt_pack(state, budget, messages, stage):
         )
     )
     return pack
+
+
+_TOOL_CALL_COUNTS: "weakref.WeakKeyDictionary" = weakref.WeakKeyDictionary()
+
+
+def _tool_result_content(action, observation, budget) -> str:
+    """组装进上下文的工具结果正文（书 2.4.7 + 2.6 状态栏）。
+
+    - 外部工具（rag_search / mcp__ / connector.）包来源标记，本地工具原样；
+    - 末尾追加代码维护的调用计数（书实验 2-9 的工具调用计数器）——模型自己
+      数不准调用次数，由框架直接告诉它；随事件追加在末尾，不破坏缓存前缀。
+    """
+    if _is_external_tool(action.name):
+        content = wrap_external_content(action.name, observation.content)
+    else:
+        content = str(observation.content or "")
+    counts = _TOOL_CALL_COUNTS.get(budget)
+    if counts is None:
+        counts = {}
+        _TOOL_CALL_COUNTS[budget] = counts
+    counts[action.name] = counts.get(action.name, 0) + 1
+    return f"{content}\n\n[元信息] 工具 {action.name} 本次任务第 {counts[action.name]} 次调用"
 
 
 def _same_call_twice(last_sig, tool_calls):
@@ -1513,7 +1566,7 @@ def _parallel_drive_batch(
                 stop_signal = signal
         messages.append({
             "role": "tool", "tool_call_id": action.id,
-            "content": observation.content,
+            "content": _tool_result_content(action, observation, budget),
         })
         if emit:
             emit({"type": "tool_result", "name": action.name,
@@ -1713,7 +1766,7 @@ def _drive(messages, budget, trace, max_rounds, verbose=False, tag="", emit=None
             })
             messages.append({
                 "role": "tool", "tool_call_id": action.id,
-                "content": observation.content,
+                "content": _tool_result_content(action, observation, budget),
             })
             trace.append({
                 "round": 0, "step": tag, "action": "tool", "tool": action.name,
@@ -1963,7 +2016,7 @@ def _drive(messages, budget, trace, max_rounds, verbose=False, tag="", emit=None
             messages.append({
                 "role": "tool",
                 "tool_call_id": action.id,
-                "content": observation.content,
+                "content": _tool_result_content(action, observation, budget),
             })
             if emit:
                 emit({"type": "tool_result", "name": action.name,
@@ -2446,6 +2499,23 @@ def _summarize(state, budget, trace, verbose=False, emit=None, model=None, fallb
         return (turn["text"] or "").strip() or "\n".join(info_lines)
     except model_client.ModelError:
         return "\n".join(info_lines)
+
+
+def _correct_answer_after_tool_failure(answer, trace, *, stopped_by=""):
+    """Do not preserve a success claim when the final tool attempt failed."""
+    if stopped_by in ("ask_user", "cancelled", "lease_lost", "checkpoint_conflict"):
+        return answer
+    attempted = [
+        item for item in trace
+        if item.get("action") == "tool" and item.get("status") != "approval_required"
+    ]
+    if not attempted or attempted[-1].get("ok") is not False:
+        return answer
+    tool_name = str(attempted[-1].get("tool") or "工具")
+    return (
+        f"本轮最后一次工具调用「{tool_name}」返回失败，未能确认任务已完成。"
+        "请查看运行记录后重试。"
+    )
 
 
 # ---------- 块5：主循环 ----------
@@ -3129,6 +3199,7 @@ def _run_impl(
             answer = errors.MSG_TIME_BUDGET.format(seconds=config.MAX_SECONDS) + "\n\n" + answer
         elif budget.reason() == "token_budget":
             answer = errors.MSG_TOKEN_BUDGET.format(tokens=budget.tokens) + "\n\n" + answer
+    answer = _correct_answer_after_tool_failure(answer, trace, stopped_by=stopped_by)
 
     # ---------- 写经验本（Reflexion） ----------
     if config.REFLEXION_ON and state.plan:
@@ -3194,19 +3265,35 @@ def _run_impl(
         "checkpoint_conflict": checkpoint_conflict,
     }
     candidate_ids = []
-    if stopped_by == "done":
-        try:
-            for item in memory_writer.extract(
-                owner_id=owner_id, session_id=session_id, run_id=run_id,
-                user_text=user_text, stopped_by=stopped_by,
-                task_state=durable_state, tool_trace=trace,
-            ):
-                if not memory_store.has_active(item):
-                    candidate_ids.append(memory_store.propose(item))
-        except memory_store.MemoryError as err:
-            if verbose:
-                print(f"[长期记忆] 候选保存失败：{err}")
+    explicit_candidate_ids = []
+    explicit_memory_already_active = False
+    try:
+        for item in memory_writer.extract(
+            owner_id=owner_id, session_id=session_id, run_id=run_id,
+            user_text=user_text, stopped_by=stopped_by,
+            task_state=durable_state, tool_trace=trace,
+        ):
+            explicit_save = "explicit_save_request" in item.tags
+            if memory_store.has_active(item):
+                explicit_memory_already_active |= explicit_save
+                continue
+            candidate_id = memory_store.propose(item)
+            candidate_ids.append(candidate_id)
+            if explicit_save:
+                explicit_candidate_ids.append(candidate_id)
+    except memory_store.MemoryError as err:
+        if verbose:
+            print(f"[长期记忆] 候选保存失败：{err}")
     outcome["memory_candidate_ids"] = candidate_ids
+    if memory_writer.is_explicit_save_request(user_text):
+        if explicit_candidate_ids:
+            memory_status = "记忆状态核验：已加入待审核记忆列表；审核通过后才会启用。"
+        elif explicit_memory_already_active:
+            memory_status = "记忆状态核验：该内容已存在于已保存记忆中，没有重复添加。"
+        else:
+            memory_status = "记忆状态核验：没有加入待审核列表，因此尚未保存。"
+        answer = f"{answer.rstrip()}\n\n{memory_status}".strip()
+        outcome["answer"] = answer
     finish_payload = {
         "stopped_by": stopped_by,
         "tokens": budget.tokens,

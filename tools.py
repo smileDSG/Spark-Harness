@@ -122,7 +122,7 @@ def _safe_path(raw_path, must_exist=True):
     # 判断是否在允许目录内：要么就是根目录本身，要么根目录是它的上级之一
     if candidate != work_dir and work_dir not in candidate.parents:
         raise ToolError(
-            f"路径超出允许范围。只能访问 {work_dir} 目录内的文件，请换一个路径。"
+            f"路径超出允许范围。只能访问 {work_dir} 目录内的文件，请换一个路径。{_boundary_hint(raw_path)}"
         )
 
     if candidate.suffix.lower() not in ALLOWED_SUFFIXES:
@@ -140,13 +140,35 @@ def _safe_path(raw_path, must_exist=True):
     return candidate
 
 
+def _boundary_hint(raw_path) -> str:
+    """越权拒绝时给模型一条出路：T9 实测病根是它把 workspace/… 写成了绝对路径
+    /workspace，被拦后不知道"相对工作区路径才是对的"，只好拿 subprocess 绕路。
+    只在工作区一层内找（根下文件、或某个子目录里的同名文件），找到就报相对路径。"""
+    text = str(raw_path or "").replace("\\", "/").strip()
+    tail = text.rstrip("/").rsplit("/", 1)[-1] if "/" in text or ":" in text else text
+    if not tail or "/" in tail:
+        return ""
+    work_dir = get_work_dir()
+    try:
+        for child in work_dir.iterdir():
+            if child.name == tail:
+                return f" 提示：工作区里有 {child.relative_to(work_dir).as_posix()}，用这个相对路径即可（不要带盘符或开头的 /）。"
+            if child.is_dir():
+                inner = child / tail
+                if inner.exists():
+                    return f" 提示：工作区里有 {inner.relative_to(work_dir).as_posix()}，用这个相对路径即可（不要带盘符或开头的 /）。"
+    except OSError:
+        return ""
+    return ""
+
+
 def _safe_dir(raw_dir):
     """同样检查，只不过这次要的是一个目录。"""
     text = _normalize_rel(raw_dir) if raw_dir else ""
     work_dir = get_work_dir()
     candidate = (work_dir / text).resolve()
     if candidate != work_dir and work_dir not in candidate.parents:
-        raise ToolError(f"目录超出允许范围。只能访问 {work_dir} 内的目录。")
+        raise ToolError(f"目录超出允许范围。只能访问 {work_dir} 内的目录。{_boundary_hint(raw_dir)}")
     if not candidate.is_dir():
         raise ToolError(f"目录不存在：{text or '.'}。")
     return candidate
@@ -559,12 +581,27 @@ def tool_run_python(script_path=None, code=None, timeout_seconds=30, args=None):
 # ---------- 写类工具 ----------
 
 
+def _looks_like_python(content) -> bool:
+    """内容一眼就是 .py 源码（import/def 顶格写）——T8 实测模型拿 write_note
+    存脚本，落成一个 .md 假脚本，workspace 里永远生不出真文件。"""
+    if content is None:
+        return False
+    first = [ln for ln in str(content).splitlines() if ln.strip()][:6]
+    return bool(first) and any(ln.startswith(("import ", "from ", "def ", "#!/")) for ln in first)
+
+
 def tool_write_note(title, content):
     """新建一条笔记。故意不允许覆盖同名文件，避免把已有内容冲掉。"""
     if not title or not str(title).strip():
         raise ToolError("缺少 title 参数：请提供笔记标题。")
     if content is None or not str(content).strip():
         raise ToolError("缺少 content 参数：请提供笔记正文。")
+    if _looks_like_python(content):
+        raise ToolError(
+            "这看起来是 Python 脚本源码，不该存成笔记（会变成 .md 假脚本）。"
+            "请用 append_file 写到 workspace/ 下（如 path=workspace/字数统计.py，"
+            "文件不存在时它就是新建），再用 run_python 运行它。"
+        )
 
     safe_name = re.sub(r'[\\/:*?"<>|]', "_", str(title).strip())
     work_dir = get_work_dir()
