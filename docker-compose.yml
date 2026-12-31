@@ -1,0 +1,19 @@
+services:
+  spark-harness:
+    build: .
+    container_name: spark-harness
+    ports:
+      - "127.0.0.1:8000:8000"
+    env_file:
+      - path: .env
+        required: false
+    environment:
+      - MODEL_URL=${MODEL_URL:-http://host.docker.internal:8080/v1}
+      - RAG_VECTOR=${RAG_VECTOR:-auto}
+      - AUTH_REQUIRED=${AUTH_REQUIRED:-true}
+    volumes:
+      - ./notes:/app/notes
+      - ./data:/app/data
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
+    restart: unless-stopped

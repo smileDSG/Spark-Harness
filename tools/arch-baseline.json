@@ -1,0 +1,249 @@
+{
+  "evals/eval_context_policy_complex.py": {
+    "lines": 288
+  },
+  "evals/eval_latency_trace.py": {
+    "lines": 597
+  },
+  "evals/eval_loop_stability.py": {
+    "lines": 337
+  },
+  "evals/eval_rag_retrieval.py": {
+    "lines": 478
+  },
+  "evals/eval_runner.py": {
+    "lines": 391
+  },
+  "evals/eval_tasks.py": {
+    "lines": 372,
+    "empty_catch": 1
+  },
+  "evals/latency_benchmark.py": {
+    "lines": 423
+  },
+  "evals/research/eval_locomo.py": {
+    "lines": 351
+  },
+  "evals/research/eval_locomo_formal.py": {
+    "lines": 355
+  },
+  "src/agent_loop.py": {
+    "lines": 3362,
+    "empty_catch": 2
+  },
+  "src/auth_store.py": {
+    "lines": 559
+  },
+  "src/automations.py": {
+    "lines": 400
+  },
+  "src/budget.py": {
+    "lines": 384
+  },
+  "src/capability_registry.py": {
+    "empty_catch": 1
+  },
+  "src/checkpoint_store.py": {
+    "lines": 2051
+  },
+  "src/context_summary.py": {
+    "empty_catch": 1
+  },
+  "src/http_effect_adapter.py": {
+    "lines": 316
+  },
+  "src/main.py": {
+    "lines": 1604
+  },
+  "src/memory_store.py": {
+    "lines": 390
+  },
+  "src/model_client.py": {
+    "lines": 254
+  },
+  "src/prompt_context.py": {
+    "lines": 735
+  },
+  "src/python_runtime.py": {
+    "lines": 273,
+    "empty_catch": 4
+  },
+  "src/rag/service.py": {
+    "empty_catch": 1
+  },
+  "src/rag/store.py": {
+    "lines": 261
+  },
+  "src/release/governance.py": {
+    "lines": 330
+  },
+  "src/run.py": {
+    "empty_catch": 2
+  },
+  "src/run_event_buffer.py": {
+    "empty_catch": 1
+  },
+  "src/schemas/progress.py": {
+    "lines": 334
+  },
+  "src/session_store.py": {
+    "lines": 430
+  },
+  "src/skill_store.py": {
+    "lines": 449
+  },
+  "src/subagents/runner.py": {
+    "lines": 260
+  },
+  "src/summary_generator.py": {
+    "empty_catch": 1
+  },
+  "src/task_ledger.py": {
+    "lines": 455
+  },
+  "src/tool_runtime.py": {
+    "lines": 563,
+    "empty_catch": 2
+  },
+  "src/tools.py": {
+    "lines": 1247,
+    "empty_catch": 1
+  },
+  "src/tracer.py": {
+    "lines": 707
+  },
+  "src/worker_supervisor.py": {
+    "lines": 510,
+    "empty_catch": 3
+  },
+  "tests/test_auth.py": {
+    "lines": 266
+  },
+  "tests/test_checkpoint_store.py": {
+    "lines": 432,
+    "empty_catch": 3
+  },
+  "tests/test_contracts.py": {
+    "lines": 291
+  },
+  "tests/test_effect_recovery.py": {
+    "lines": 307
+  },
+  "tests/test_eval_memory_writer.py": {
+    "empty_catch": 1
+  },
+  "tests/test_loop.py": {
+    "lines": 830
+  },
+  "tests/test_loop_stability_behavior.py": {
+    "lines": 406
+  },
+  "tests/test_memory.py": {
+    "lines": 270,
+    "empty_catch": 1
+  },
+  "tests/test_memory_store.py": {
+    "lines": 274,
+    "empty_catch": 5
+  },
+  "tests/test_persistent_worker_supervisor.py": {
+    "lines": 859,
+    "empty_catch": 2
+  },
+  "tests/test_prompt_context.py": {
+    "lines": 335
+  },
+  "tests/test_rag.py": {
+    "lines": 301
+  },
+  "tests/test_release_governance.py": {
+    "lines": 296
+  },
+  "tests/test_run_events.py": {
+    "lines": 1052
+  },
+  "tests/test_run_state.py": {
+    "lines": 672,
+    "empty_catch": 1
+  },
+  "tests/test_runtime_context.py": {
+    "lines": 260
+  },
+  "tests/test_stream.py": {
+    "lines": 512
+  },
+  "tests/test_subagents.py": {
+    "lines": 318
+  },
+  "tests/test_tool_runtime.py": {
+    "lines": 657
+  },
+  "tests/test_worker_supervisor.py": {
+    "empty_catch": 2
+  },
+  "tools/manual_checks/test_api_skills.py": {
+    "empty_catch": 1
+  },
+  "tools/manual_checks/test_api_skills_market.py": {
+    "lines": 263,
+    "empty_catch": 1
+  },
+  "web/dist-phase24/assets/index-BrFIV4U2.js": {
+    "empty_catch": 13
+  },
+  "web/dist-phase27/assets/index-BrFIV4U2.js": {
+    "empty_catch": 13
+  },
+  "web/dist-phase69/assets/index-BUm2qSRs.js": {
+    "empty_catch": 13
+  },
+  "web/dist-phase71/assets/index-D_N1Go_E.js": {
+    "empty_catch": 13
+  },
+  "web/dist-phase72/assets/index--8z4lxyN.js": {
+    "empty_catch": 13
+  },
+  "web/dist-phase73/assets/index--8z4lxyN.js": {
+    "empty_catch": 13
+  },
+  "web/src/api.ts": {
+    "lines": 746
+  },
+  "web/src/components/Automations.tsx": {
+    "lines": 313,
+    "ts_escape": 5
+  },
+  "web/src/components/Chat.tsx": {
+    "lines": 301
+  },
+  "web/src/components/Files.tsx": {
+    "lines": 385
+  },
+  "web/src/components/Knowledge.tsx": {
+    "lines": 367
+  },
+  "web/src/components/MobileChat.tsx": {
+    "lines": 446,
+    "ts_escape": 2
+  },
+  "web/src/components/RunLine.tsx": {
+    "lines": 361
+  },
+  "web/src/components/SkillMarket.tsx": {
+    "lines": 321
+  },
+  "web/src/components/Workspace.tsx": {
+    "lines": 403,
+    "ts_escape": 2
+  },
+  "web/src/design-preview.tsx": {
+    "lines": 386,
+    "ts_escape": 3
+  },
+  "web/src/styles.css": {
+    "lines": 3977
+  },
+  "web/src/types.ts": {
+    "ts_escape": 1
+  }
+}
