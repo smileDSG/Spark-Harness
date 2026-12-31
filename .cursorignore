@@ -1,0 +1,23 @@
+# 让 AI 编程工具默认屏蔽临时垃圾、运行数据与冷归档，防止 AI 误读/照抄废文件
+
+# 临时沙箱（只进不出，禁读禁引）
+.sandbox/
+_bak_*/
+tmp/
+.tmp/
+
+# 冷归档区与历史设计笔记（默认不读，除非用户点名要查历史）
+docs/archive/
+docs/design/
+
+# 运行态数据、构建产物、大体积日志与本地备份
+data/
+web/dist/
+web/node_modules/
+models/
+workspace/
+memory/
+*.log
+chat_logs*.txt
+test_out.txt
+screenshot-*.png

@@ -1,0 +1,19 @@
+# 冻结评测数据集与源码统一使用 LF，防止 Windows CRLF 导致 SHA-256 校验误报
+* text=auto
+*.py text eol=lf
+*.json text eol=lf
+*.jsonl text eol=lf
+*.md text eol=lf
+*.yml text eol=lf
+*.yaml text eol=lf
+*.toml text eol=lf
+*.ts text eol=lf
+*.tsx text eol=lf
+*.css text eol=lf
+*.sh text eol=lf
+Dockerfile text eol=lf
+*.png binary
+*.jpg binary
+*.webp binary
+*.ico binary
+*.db binary
