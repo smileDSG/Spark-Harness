@@ -34,7 +34,7 @@ def msg_model_down(model_url=None):
     model_url = model_url or config.MODEL_URL
     return (
         "连不上本地模型服务（当前地址："
-        f"{model_url}）。请先双击 E:\\Ollama\\start-spark.bat 启动模型，再重试。"
+        f"{model_url}）。请确认本地模型服务已启动（参见 docs/RUNBOOK.md），再重试。"
     )
 
 

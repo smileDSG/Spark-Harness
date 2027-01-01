@@ -1,34 +1,4 @@
-"""对外服务：接口一览。
-
-  账号（组件⑦，不需要登录也能访问）
-  /auth/register —— 注册（**必须带邀请码**，这是准入的唯一入口）
-  /auth/login    —— 登录，换回一个 token
-  /auth/me       —— 用 token 换当前用户（前端刷新页面时用它判断"我还登录着吗"）
-  /auth/logout   —— 退出，token 立刻作废
-
-  业务（都要登录，门禁在 require_user 里）
-  /ask             —— 单纯问模型一句（不走工具、不记历史）
-  /agent           —— 走完整 Agent 循环，带会话记忆（模型自己决定调哪个工具）
-  /agent/jobs      —— 提交可恢复的异步 Agent job，按 job_id 查询/取消
-  /skills          —— 技能清单（内置 + 已安装）
-  /skills/install  —— 从本地目录/zip 安装技能包；/skills/install/upload 收上传的 zip
-  /skills/{id}     —— 卸载后装的技能（DELETE）
-  /sessions        —— 看看自己有哪些会话
-  /traces          —— 看看最近几次请求是怎么跑的（黑匣子）
-  /traces/{id}     —— 看某一次请求的完整过程
-
-注意这里没有出现任何"模型地址、参数、超时" —— 那些细节全在连接器里。
-
-组件⑤（兜底与限流）在这一层做了两件事：
-  1. 排队闸门：本地只有一块显卡，一次只放一个请求进来，后来的排队等；
-     等太久就明确回 429，而不是让它一直挂着
-  2. 全局兜底：任何没预料到的异常都转成统一结构返回，不把 Python 堆栈甩给用户
-
-门禁放在这一层而不是只做在前端页面上：
-    前端那个"没登录就跳回登录页"只是体验，拦不住任何人——
-    随便一个 curl 就能绕过。真正说了算的是服务端每个业务接口都验一遍 token。
-    这两件事不是二选一，是"前端管好看、后端管算数"。
-"""
+"""对外服务：FastAPI HTTP / SSE 入口，鉴权门禁、单卡排队与异常兜底。"""
 
 import json
 import secrets
@@ -202,7 +172,11 @@ def _rewrite_preview_css(css: str, prefix: str) -> str:
 
 @app.on_event("startup")
 def _cleanup_trace_retention():
-    """应用启动时清理过期 Trace；清理失败不能阻断服务启动。"""
+    """应用启动时初始化默认邀请码、清理过期 Trace、加载连接器与调度线程。"""
+    try:
+        auth_store.sync_invite_codes()
+    except Exception as err:
+        print(f"[auth] 播种初始邀请码失败（不影响服务）：{type(err).__name__}: {err}")
     try:
         trace_store.cleanup_old()
     except Exception as err:
@@ -378,7 +352,9 @@ def auth_logout(request: Request):
 
 @app.get("/auth/invites")
 def auth_invites(user: dict = Depends(require_user)):
-    """看邀请码的发放与消耗情况（还剩几张、谁用了多少）。"""
+    """看邀请码的发放与消耗情况（仅管理员可查）。"""
+    if user.get("id") != 1:
+        raise HTTPException(status_code=403, detail="仅管理员可查看邀请码清单")
     return {"invites": auth_store.list_invites(), "user_count": auth_store.user_count()}
 
 
@@ -462,6 +438,13 @@ def install_skill(req: SkillInstallRequest, user: dict = Depends(require_user)):
         raise HTTPException(status_code=400, detail=str(err))
 
 
+async def _read_upload_bounded(file: UploadFile, limit: int, msg: str) -> bytes:
+    data = await file.read(limit + 1)
+    if len(data) > limit:
+        raise HTTPException(status_code=413, detail=msg)
+    return data
+
+
 @app.post("/skills/install/upload")
 async def install_skill_upload(file: UploadFile = File(...),
                                user: dict = Depends(require_user)):
@@ -469,7 +452,10 @@ async def install_skill_upload(file: UploadFile = File(...),
     name = Path(file.filename or "").name
     if not name.lower().endswith(".zip"):
         raise HTTPException(status_code=400, detail="只收 .zip 技能包，请把技能目录打包成 zip 再上传。")
-    data = await file.read()
+    data = await _read_upload_bounded(
+        file, skill_store.MAX_PACKAGE_BYTES,
+        f"压缩包太大了，上限 {round(skill_store.MAX_PACKAGE_BYTES / 1_000_000, 1)} MB。",
+    )
     try:
         return {"ok": True, "skill": tools.install_skill_from_zip_bytes(data)}
     except skill_store.SkillError as err:
@@ -485,13 +471,13 @@ def uninstall_skill(skill_id: str, user: dict = Depends(require_user)):
         raise _tool_error(err)
     except skill_store.SkillError as err:
         raise HTTPException(status_code=400, detail=str(err))
+    return {"ok": True}
 
 
 @app.get("/connectors")
 def connectors(user: dict = Depends(require_user)):
     """已加载的连接器及其工具清单（与 /skills 对齐，供前端选择/展示）。"""
     return {"connectors": connector_manager.list_connectors(), "enabled": config.ENABLED_CONNECTORS}
-    return {"ok": True}
 
 
 # ---------------------------------------------------------------- 自动化流程
@@ -722,7 +708,7 @@ def submit_agent_job(req: AgentJobRequest, user: dict = Depends(require_memory_u
     if not session_id:
         session_id = session_store.create_session(title=req.text, owner=owner)
     run_id = req.resume_run_id or "r" + uuid.uuid4().hex
-    payload = req.dict(exclude={"priority"})
+    payload = req.model_dump(exclude={"priority"})
     payload["session_id"] = session_id
     try:
         handle = _get_persistent_worker_supervisor().submit(
@@ -895,7 +881,7 @@ def agent_stream(req: AgentRequest, user: dict = Depends(require_user)):
     # ---- 续传路径：已有缓冲 → 只补发缺口事件，绝不重新执行 ----
     if req.stream_run_id:
         existing = registry.peek(req.stream_run_id)
-        if existing is not None:
+        if existing is not None and (not existing.owner or existing.owner == user["username"]):
             def replay():
                 for event in existing.since(last_seq):
                     yield "data: " + json.dumps(event, ensure_ascii=False) + "\n\n"
@@ -929,7 +915,7 @@ def agent_stream(req: AgentRequest, user: dict = Depends(require_user)):
         )
 
     run_id = "r" + uuid.uuid4().hex
-    buf = registry.get_or_create(run_id)
+    buf = registry.get_or_create(run_id, owner=user["username"])
     events = queue.Queue()
     seq = 0
 
@@ -1010,12 +996,10 @@ def trace_detail(trace_id: str, user: dict = Depends(require_user)):
 
 @app.exception_handler(Exception)
 async def unhandled_error(request: Request, exc: Exception):
-    """全局兜底：任何没预料到的异常，都转成统一结构，不暴露 Python 堆栈。
-
-    注意：这里必须留下日志，否则真正的 bug 会被静默吞掉（组件⑥会接手这件事）。
-    """
-    print(f"[兜底] 处理 {request.url.path} 时出现未预期异常：{errors.short_error(exc)}")
-    return JSONResponse(status_code=500, content={"detail": errors.MSG_INTERNAL})
+    """全局兜底：任何没预料到的异常，都转成统一结构，不暴露 Python 堆栈。"""
+    rid = getattr(request.state, "request_id", "")
+    print(f"[兜底] [rid={rid}] 处理 {request.url.path} 时出现未预期异常：{errors.short_error(exc)}")
+    return JSONResponse(status_code=500, content={"detail": errors.MSG_INTERNAL, "request_id": rid})
 
 
 @app.get("/sessions")
@@ -1381,9 +1365,9 @@ async def notes_upload(dir: str = Form(""), file: UploadFile = File(...),
         raise HTTPException(status_code=400, detail="上传路径超出笔记范围。")
     if dest.exists():
         raise HTTPException(status_code=400, detail="同名文件已存在，换个名字或先删掉旧的")
-    content = await file.read()
-    if len(content) > tools.MAX_FILE_BYTES:
-        raise HTTPException(status_code=400, detail="文件太大，超过了 1MB 上限")
+    content = await _read_upload_bounded(
+        file, tools.MAX_FILE_BYTES, "文件太大，超过了 1MB 上限"
+    )
     try:
         dest.write_bytes(content)
     except OSError as err:
@@ -1473,12 +1457,14 @@ async def files_upload(dir: str = Form(""), file: UploadFile = File(...),
         target = tools._access_dir(dir)
     except tools.ToolError as err:
         raise _tool_error(err)
-    dest = target / name
+    dest = (target / name).resolve()
+    if not tools._within_access(dest):
+        raise HTTPException(status_code=400, detail="上传路径超出允许范围。")
     if dest.exists():
         raise HTTPException(status_code=400, detail="同名文件已存在，换个名字或先删掉旧的")
-    content = await file.read()
-    if len(content) > tools.MAX_FILE_BYTES:
-        raise HTTPException(status_code=400, detail="文件太大，超过了 1MB 上限")
+    content = await _read_upload_bounded(
+        file, tools.MAX_FILE_BYTES, "文件太大，超过了 1MB 上限"
+    )
     try:
         dest.write_bytes(content)
     except OSError as err:

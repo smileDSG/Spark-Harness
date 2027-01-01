@@ -57,11 +57,13 @@ CREATE INDEX IF NOT EXISTS idx_terms_term ON chunk_terms(term);
 
 
 class RagStore:
-    """对 SQLite 索引的读写封装。一个实例持有一条连接。"""
+    """对 SQLite 索引的读写封装。一个实例持有一条跨线程安全连接。"""
 
     def __init__(self, db_path: str | Path):
         self.db_path = str(db_path)
-        self._conn = sqlite3.connect(self.db_path)
+        if self.db_path != ":memory:":
+            Path(self.db_path).parent.mkdir(parents=True, exist_ok=True)
+        self._conn = sqlite3.connect(self.db_path, timeout=5, check_same_thread=False)
         self._conn.row_factory = sqlite3.Row
         self._conn.execute("PRAGMA foreign_keys=ON")
         self._ensure_schema()
@@ -75,12 +77,7 @@ class RagStore:
         self._conn.commit()
 
     def _migrate(self) -> None:
-        """给老库补上新列。CREATE TABLE IF NOT EXISTS 不会改已存在的表。
-
-        生产库里那份 rag.db 建得比本次改造早，没有 token_count；
-        不补列的话 BM25 的长度归一会静默退化成"所有块等长"。
-        P4 同型问题：embedding 列也要走这里，老库补列后由 sync 回填。
-        """
+        """给老库补齐新列（token_count / embedding）。"""
         cols = {r["name"] for r in self._conn.execute("PRAGMA table_info(chunks)")}
         if "token_count" not in cols:
             self._conn.execute(

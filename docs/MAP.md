@@ -26,7 +26,7 @@
 
 ## 4. 核心 API 路由（`src/main.py`）
 - **免登录**：`GET /health`、`POST /auth/register`、`POST /auth/login`、`POST /auth/logout`、`GET /preview/{token}`
-- **鉴权业务**：`GET /auth/me`、`GET /auth/invites`、`POST /ask`、`POST /agent`、`POST /agent/stream`、`POST/GET /agent/jobs*`、`GET/DELETE /skills*`、`GET /sessions*`、`GET /traces*`、`GET/POST /api/files*`
+- **鉴权业务**：`GET /auth/me`、`GET /auth/invites`（管理员）、`POST /ask`、`POST /agent`、`POST /agent/stream`、`POST /agent/jobs`、`GET/POST /jobs/{id}*`、`GET/POST /runs/{id}*`、`GET /skills*`、`DELETE /skills/{id}`、`GET /experts`、`GET/POST /plugins*`、`GET /connectors`、`GET/POST/PATCH/DELETE /automations*`、`GET /sessions*`、`GET/POST/DELETE /memories*`、`GET/POST/PUT/DELETE /knowledge*`、`GET /traces*`、`GET/POST /api/notes*`、`GET/POST /api/files*`、`GET/POST /api/workroot`、`POST /api/preview`
 
 ## 5. SQLite 数据表（运行态落盘 `data/`，已 gitignore）
 - `data/auth.db`：`users`、`invite_codes`、`auth_tokens`

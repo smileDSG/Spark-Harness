@@ -203,7 +203,8 @@ def delete_automation(auto_id: int, owner: str) -> bool:
     try:
         with conn:
             cur = conn.execute("DELETE FROM automations WHERE id=? AND owner=?", (auto_id, owner))
-            conn.execute("DELETE FROM automation_runs WHERE automation_id=?", (auto_id,))
+            if cur.rowcount > 0:
+                conn.execute("DELETE FROM automation_runs WHERE automation_id=?", (auto_id,))
         return cur.rowcount > 0
     finally:
         conn.close()
@@ -235,14 +236,44 @@ def _record_run(conn: sqlite3.Connection, auto_id: int, **fields: Any) -> int:
     return cur.lastrowid
 
 
+def _start_run(auto_id: int, started: datetime, *, bump: bool = False) -> int:
+    conn = _connect()
+    try:
+        with conn:
+            run_id = _record_run(conn, auto_id, started_at=_fmt(started), status="running")
+            if bump:
+                conn.execute(
+                    "UPDATE automations SET last_run_at=?, run_count=run_count+1 WHERE id=?",
+                    (_fmt(started), auto_id),
+                )
+        return run_id
+    finally:
+        conn.close()
+
+
+def _finish_run(run_id: int, status: str, *, answer_preview: str = "",
+                trace_id: str = "", error: str | None = None) -> None:
+    conn = _connect()
+    try:
+        with conn:
+            if error is not None:
+                conn.execute(
+                    "UPDATE automation_runs SET finished_at=?, status=?, error=? WHERE id=?",
+                    (_fmt(datetime.now()), status, error, run_id),
+                )
+            else:
+                conn.execute(
+                    "UPDATE automation_runs SET finished_at=?, status=?, answer_preview=?, trace_id=? WHERE id=?",
+                    (_fmt(datetime.now()), status, answer_preview[:200], trace_id, run_id),
+                )
+    finally:
+        conn.close()
+
+
 def run_due_automations(*, now: datetime | None = None,
                         run_fn: Callable[[str, str, str], dict] | None = None,
                         limit: int = 5) -> list[dict[str, Any]]:
-    """把到点的自动化各跑一次（串行、限流）。
-
-    run_fn(owner, prompt, name) -> outcome dict：由调用方注入（生产=agent_loop.run，
-    测试=桩），本模块不 import agent_loop，避免循环依赖和测试连模型。
-    """
+    """把到点的自动化各跑一次（串行、限流）。"""
     run_fn = run_fn or _default_run_fn
     now = now or datetime.now()
     conn = _connect()
@@ -257,8 +288,7 @@ def run_due_automations(*, now: datetime | None = None,
             for row in rows:
                 nxt = next_run_at(row["schedule"], now=now)
                 conn.execute(
-                    "UPDATE automations SET next_run_at=?, last_run_at=?, run_count=run_count+1 "
-                    "WHERE id=?",
+                    "UPDATE automations SET next_run_at=?, last_run_at=?, run_count=run_count+1 WHERE id=?",
                     (_fmt(nxt), _fmt(now), row["id"]),
                 )
                 claimed.append(dict(row))
@@ -267,33 +297,16 @@ def run_due_automations(*, now: datetime | None = None,
 
     results = []
     for auto in claimed:
-        started = datetime.now()
-        conn = _connect()
+        run_id = _start_run(auto["id"], datetime.now())
         try:
-            with conn:
-                run_id = _record_run(conn, auto["id"], started_at=_fmt(started), status="running")
-            try:
-                outcome = run_fn(auto["owner"], auto["prompt"], auto["name"]) or {}
-                answer = str(outcome.get("answer") or "")
-                conn = _connect()
-                with conn:
-                    conn.execute(
-                        "UPDATE automation_runs SET finished_at=?, status=?, answer_preview=?, trace_id=? "
-                        "WHERE id=?",
-                        (_fmt(datetime.now()), "ok" if outcome.get("stopped_by") != "error" else "error",
-                         answer[:200], str(outcome.get("trace_id") or ""), run_id),
-                    )
-                results.append({"automation": auto["name"], "status": "ok"})
-            except Exception as err:  # 自动化失败不能拖垮调度线程
-                conn = _connect()
-                with conn:
-                    conn.execute(
-                        "UPDATE automation_runs SET finished_at=?, status=?, error=? WHERE id=?",
-                        (_fmt(datetime.now()), "error", f"{type(err).__name__}: {err}", run_id),
-                    )
-                results.append({"automation": auto["name"], "status": "error", "error": str(err)})
-        finally:
-            conn.close()
+            outcome = run_fn(auto["owner"], auto["prompt"], auto["name"]) or {}
+            status = "ok" if outcome.get("stopped_by") != "error" else "error"
+            _finish_run(run_id, status, answer_preview=str(outcome.get("answer") or ""),
+                        trace_id=str(outcome.get("trace_id") or ""))
+            results.append({"automation": auto["name"], "status": "ok"})
+        except Exception as err:  # 自动化失败不能拖垮调度线程
+            _finish_run(run_id, "error", error=f"{type(err).__name__}: {err}")
+            results.append({"automation": auto["name"], "status": "error", "error": str(err)})
     return results
 
 
@@ -328,37 +341,17 @@ def _default_run_fn(owner: str, prompt: str, name: str) -> dict[str, Any]:
 def run_one_now(item: dict[str, Any], *, run_fn: Callable[[str, str, str], dict] | None = None) -> dict[str, Any]:
     """立即执行一条自动化（手动触发）；不改 next_run_at，调度节奏不受影响。"""
     run_fn = run_fn or _default_run_fn
-    started = datetime.now()
-    conn = _connect()
+    run_id = _start_run(item["id"], datetime.now(), bump=True)
     try:
-        with conn:
-            run_id = _record_run(conn, item["id"], started_at=_fmt(started), status="running")
-            conn.execute(
-                "UPDATE automations SET last_run_at=?, run_count=run_count+1 WHERE id=?",
-                (_fmt(started), item["id"]),
-            )
-        try:
-            outcome = run_fn(item["owner"], item["prompt"], item["name"]) or {}
-            answer = str(outcome.get("answer") or "")
-            status = "ok" if outcome.get("stopped_by") != "error" else "error"
-            conn = _connect()
-            with conn:
-                conn.execute(
-                    "UPDATE automation_runs SET finished_at=?, status=?, answer_preview=?, trace_id=? "
-                    "WHERE id=?",
-                    (_fmt(datetime.now()), status, answer[:200], str(outcome.get("trace_id") or ""), run_id),
-                )
-            return {"automation": item["name"], "status": status, "answer_preview": answer[:200]}
-        except Exception as err:  # 手动触发失败也只记录,不外抛
-            conn = _connect()
-            with conn:
-                conn.execute(
-                    "UPDATE automation_runs SET finished_at=?, status=?, error=? WHERE id=?",
-                    (_fmt(datetime.now()), "error", f"{type(err).__name__}: {err}", run_id),
-                )
-            return {"automation": item["name"], "status": "error", "error": str(err)}
-    finally:
-        conn.close()
+        outcome = run_fn(item["owner"], item["prompt"], item["name"]) or {}
+        answer = str(outcome.get("answer") or "")
+        status = "ok" if outcome.get("stopped_by") != "error" else "error"
+        _finish_run(run_id, status, answer_preview=answer,
+                    trace_id=str(outcome.get("trace_id") or ""))
+        return {"automation": item["name"], "status": status, "answer_preview": answer[:200]}
+    except Exception as err:  # 手动触发失败也只记录,不外抛
+        _finish_run(run_id, "error", error=f"{type(err).__name__}: {err}")
+        return {"automation": item["name"], "status": "error", "error": str(err)}
 
 
 # ---------------------------------------------------------------- 调度线程

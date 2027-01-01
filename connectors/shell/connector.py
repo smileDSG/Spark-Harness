@@ -61,12 +61,21 @@ class ShellConnector(ConnectorSource):
         if not isinstance(command, str) or not command.strip():
             return ToolResult(ok=False, error="缺少 command 参数")
 
-        work_root = tools.PROJECT_DIR
+        work_root = tools.PROJECT_DIR.resolve()
+        configured = str(getattr(config, "SHELL_WORK_DIR", "") or "").strip()
+        if configured:
+            base = Path(configured)
+            if not base.is_absolute():
+                base = work_root / base
+            base = base.resolve()
+            if not base.is_dir():
+                return ToolResult(ok=False, error=f"SHELL_WORK_DIR 目录不存在：{configured}")
+            work_root = base
         cwd_arg = args.get("cwd")
         if isinstance(cwd_arg, str) and cwd_arg.strip():
             candidate = (work_root / cwd_arg).resolve()
             if candidate != work_root and work_root not in candidate.parents:
-                return ToolResult(ok=False, error="cwd 超出允许范围（必须在项目目录内）")
+                return ToolResult(ok=False, error="cwd 超出允许范围（必须在工作目录内）")
             work_root = candidate
 
         timeout = int(args.get("timeout") or 30)

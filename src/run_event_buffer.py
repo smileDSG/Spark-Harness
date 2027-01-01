@@ -48,8 +48,11 @@ def _seq_of(event: dict[str, Any]) -> int:
 class RunEventBuffer:
     """按 run_id 缓存一次运行的事件流，支持按 last_seq 续传。"""
 
-    def __init__(self, run_id: str, *, ttl_seconds: float = DEFAULT_TTL_SECONDS):
+    def __init__(
+        self, run_id: str, *, ttl_seconds: float = DEFAULT_TTL_SECONDS, owner: str = ""
+    ):
         self.run_id = run_id
+        self.owner = owner
         self.ttl_seconds = ttl_seconds
         self._events: list[dict[str, Any]] = []
         self._lock = threading.Lock()
@@ -113,12 +116,14 @@ class RunEventBufferRegistry:
         self._runs: dict[str, RunEventBuffer] = {}
         self._lock = threading.Lock()
 
-    def get_or_create(self, run_id: str) -> RunEventBuffer:
+    def get_or_create(self, run_id: str, *, owner: str = "") -> RunEventBuffer:
         with self._lock:
             self._evict_expired_locked()
             buf = self._runs.get(run_id)
             if buf is None:
-                buf = RunEventBuffer(run_id, ttl_seconds=self.ttl_seconds)
+                buf = RunEventBuffer(
+                    run_id, ttl_seconds=self.ttl_seconds, owner=owner
+                )
                 self._runs[run_id] = buf
             return buf
 

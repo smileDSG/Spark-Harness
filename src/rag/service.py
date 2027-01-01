@@ -10,6 +10,7 @@
 
 from __future__ import annotations
 
+import threading
 import time
 from dataclasses import replace
 from pathlib import Path
@@ -62,6 +63,7 @@ class RetrievalService:
         if not Path(self.db_path).is_absolute():
             self.db_path = str(project / self.db_path)
         self._store: RagStore | None = None
+        self._lock = threading.RLock()
         self._synced_once = False
         self._last_sync_at = 0.0
         # Wave 5：保存检索轨迹，供 agent_loop 发结构化 rag_retrieved / citation_emitted 事件。
@@ -77,41 +79,39 @@ class RetrievalService:
 
     @property
     def store(self) -> RagStore:
-        if self._store is None:
-            self._store = RagStore(self.db_path)
-        return self._store
+        with self._lock:
+            if self._store is None:
+                self._store = RagStore(self.db_path)
+            return self._store
 
     def sync(self) -> dict[str, int]:
-        return ingest.sync(self.root, self.store)
+        with self._lock:
+            return ingest.sync(self.root, self.store)
 
     def close(self) -> None:
-        if self._store is not None:
-            self._store.close()
-            self._store = None
+        with self._lock:
+            if self._store is not None:
+                self._store.close()
+                self._store = None
 
     def ensure_index(self) -> None:
-        """进程内首次检索同步一次，之后每 `RAG_SYNC_TTL_SECONDS` 秒最多再同步一次。
-
-        旧判据是"库里没文档才同步"，等于索引一旦建好就永不刷新：实测生产那份
-        data/rag.db 停在 2026-10-03 的状态，把 Wave 6 之后才加的排除规则完全架空了
-        （16 条测试残留留在索引里挤占 top 名额）。
-        同步失败（笔记本被其它进程占用等文件层错误）不打断检索，退回现有索引继续查。
-        """
-        now = time.monotonic()
-        if self._synced_once and (now - self._last_sync_at) < config.RAG_SYNC_TTL_SECONDS:
-            return
-        try:
-            self.sync()
-        except OSError:
-            pass
-        self._synced_once = True
-        self._last_sync_at = now
+        """进程内首次检索同步一次，之后每 `RAG_SYNC_TTL_SECONDS` 秒最多再同步一次。"""
+        with self._lock:
+            now = time.monotonic()
+            if self._synced_once and (now - self._last_sync_at) < config.RAG_SYNC_TTL_SECONDS:
+                return
+            try:
+                self.sync()
+            except OSError:
+                pass
+            self._synced_once = True
+            self._last_sync_at = now
 
     def search(self, query: str, *, top_k: int = 6) -> list[SearchHit]:
-        # top_k 默认 6：Context Precision 网格实测（设计文档 §9.7）排名 6 名之后已饱和——
-        # 8 与 12 重合、4 会把个别题的 gold 挤出上下文，6 是无代价点。
-        self.ensure_index()
-        return _search(self.store, query, top_k=top_k)
+        # top_k 默认 6：排名 6 名之后已饱和（见设计文档 §9.7）。
+        with self._lock:
+            self.ensure_index()
+            return _search(self.store, query, top_k=top_k)
 
     def _vector_on(self) -> bool:
         """P4 开关判定：off=强制关；on/auto=依赖+模型可用才开（auto 静默、on 由调用侧兜底）。"""
@@ -130,75 +130,48 @@ class RetrievalService:
         gate: float | None = None,
         rewrite: "callable | None" = None, rewrite_min_chars: int = 18,
     ) -> dict | None:
-        """组装检索上下文。P3：`rewrite` 注入一个"长句→短关键词"改写器时，
-        原句与改写句**双路检索、RRF 并集**。
+        """组装检索上下文；注入 `rewrite` 时原句与改写句双路 RRF 并集。"""
+        with self._lock:
+            hits = self.search(query, top_k=top_k)
+            best_top1_conf = hits[0].confidence if hits else 0.0
+            if rewrite is not None and len(query) >= rewrite_min_chars:
+                try:
+                    rw = str(rewrite(query) or "").strip()
+                except Exception:
+                    rw = ""  # 改写器失败不拖垮检索，退回单路
+                if rw and rw != query:
+                    rw_hits = self.search(rw, top_k=top_k)
+                    if rw_hits:
+                        best_top1_conf = max(best_top1_conf, rw_hits[0].confidence)
+                    hits = _rrf_merge(hits, rw_hits, top_k=top_k)
 
-        为什么要双路而不是只信改写：改写器（4B 模型）自己也可能改丢关键词——
-        实测对话腔 6 条：单原句 Recall@5 0.5、单改写 0.667，并集两头都不丢。
-        只收编"哪路都行"的证据：门仍看 top1 置信度（取两路该块置信度的较大值），
-        短查询（< rewrite_min_chars）不花多余的模型调用。
-        rag 引擎层保持零模型依赖——改写器由 tools 层注入，这里只定义协议。
-        """
-        hits = self.search(query, top_k=top_k)
-        best_top1_conf = hits[0].confidence if hits else 0.0
-        if rewrite is not None and len(query) >= rewrite_min_chars:
-            try:
-                rw = str(rewrite(query) or "").strip()
-            except Exception:
-                rw = ""      # 改写器炸了不拖垮检索，退回单路
-            if rw and rw != query:
-                rw_hits = self.search(rw, top_k=top_k)
-                if rw_hits:
-                    best_top1_conf = max(best_top1_conf, rw_hits[0].confidence)
-                hits = _rrf_merge(hits, rw_hits, top_k=top_k)
-
-        # P4 向量第三路：**自适应**接入（设计文档 §P4 + 留出集教训）。
-        # 词法 top1 置信度 ≥ RAG_VECTOR_FUSE_BELOW 时向量完全退场——留出集实测
-        # 全量融合会把词法已精准的 gold 挤下前五（0.611→0.556）。词法弱于门槛
-        # 才让向量补位、并允许强命中独立过门。开关三态（auto/on/off），
-        # 依赖/模型缺失、编码失败一律静默退词法——向量是增强，不是地基。
-        vector_pass = False
-        if self._vector_on() and best_top1_conf < config.RAG_VECTOR_FUSE_BELOW:
-            try:
-                from . import embedder, vectors
-                qv = embedder.encode_one(query, is_query=True)
-                vec_hits = vectors.search(self.store, qv, top_k=top_k)
-            except Exception:
-                vec_hits = []
-            if vec_hits:
-                vector_pass = vectors.strong_hit(vec_hits, config.RAG_VECTOR_GATE,
-                                                 config.RAG_VECTOR_MARGIN)
-                hits = _rrf_merge(hits, vec_hits, top_k=top_k,
-                                  weights=(config.RAG_FUSION_LEX_W,
-                                           1.0 - config.RAG_FUSION_LEX_W))
-        # 拒答门：只看 top1 的**置信度**（query IDF 质量的覆盖率），不看 score。
-        # 多路时取"每路各自 top1 的较大值"——RRF 融合后的第一名可能来自低覆盖的
-        # 那一路，若按融合列表第一名判门，两路并集反而把可信的那路判死
-        # （实测接线时第一版就栽在这）。阈值标定口径是单路 top1，这里
-        # 每路 top1 都按同一口径入闸，语义不漂。
-        # 为什么不用 score：BM25 分数随语料规模漂移 —— 实测 2 块的小库里
-        # 正确命中的 top1 只有 4.08，而 279 块的库里同样的判断是 30+，
-        # 绝对阈值会让小笔记库把正确答案全判成"库里没有"。
-        # 逐块筛也会误伤"弱相关但唯一可用"的块，所以判整体可信度。
-        threshold = config.RAG_GATE if gate is None else gate
-        if not hits or (best_top1_conf < threshold and not vector_pass):
-            self._last_gated = (query, round(best_top1_conf, 6), len(hits))
-            return None
-        self._last_gated = None
-        packed, citations, picked = _build_context(hits, max_chars=max_chars, query=query)
-        self._last_query = query
-        self._last_hits = hits
-        self._last_citations = citations
-        # 三元组里带上 citations：回答里的 [C#] 编号只有靠它才能反查到具体素材，
-        # 引用对齐审计（citation_grounding.audit）依赖这条链路。
-        self._retrieval_log.append((query, hits, citations))
-        # 返回引擎自己的结构（rag.models.Citation / SearchHit）。
-        # 转成 schemas.retrieval.ContextPack 的契约在 Wave 5 的 API 边界做，保持引擎无 pydantic 依赖。
-        return {
-            "packed": packed,
-            "citations": citations,
-            "hits": hits,
-        }
+            # P4 向量第三路自适应接入：词法弱于门槛才补位，缺依赖/模型静默退词法。
+            vector_pass = False
+            if self._vector_on() and best_top1_conf < config.RAG_VECTOR_FUSE_BELOW:
+                try:
+                    from . import embedder, vectors
+                    qv = embedder.encode_one(query, is_query=True)
+                    vec_hits = vectors.search(self.store, qv, top_k=top_k)
+                except Exception:
+                    vec_hits = []
+                if vec_hits:
+                    vector_pass = vectors.strong_hit(vec_hits, config.RAG_VECTOR_GATE,
+                                                     config.RAG_VECTOR_MARGIN)
+                    hits = _rrf_merge(hits, vec_hits, top_k=top_k,
+                                      weights=(config.RAG_FUSION_LEX_W,
+                                               1.0 - config.RAG_FUSION_LEX_W))
+            # 拒答门按单路 top1 置信度最大值判定（避免 RRF 拉低置信度或 BM25 随库规模漂移）。
+            threshold = config.RAG_GATE if gate is None else gate
+            if not hits or (best_top1_conf < threshold and not vector_pass):
+                self._last_gated = (query, round(best_top1_conf, 6), len(hits))
+                return None
+            self._last_gated = None
+            packed, citations, picked = _build_context(hits, max_chars=max_chars, query=query)
+            self._last_query = query
+            self._last_hits = hits
+            self._last_citations = citations
+            self._retrieval_log.append((query, hits, citations))
+            return {"packed": packed, "citations": citations, "hits": hits}
 
     @property
     def retrieval_log(self) -> list:

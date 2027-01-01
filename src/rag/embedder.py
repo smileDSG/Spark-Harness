@@ -35,6 +35,8 @@ def _try_load():
         from pathlib import Path
 
         root = Path(config.RAG_EMBED_MODEL_DIR)
+        if not root.is_absolute():
+            root = config.PROJECT_DIR / root
         model = root / "onnx" / "model.onnx"
         tok = root / "tokenizer.json"
         if not model.is_file() or not tok.is_file():
